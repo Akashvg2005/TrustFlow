@@ -13,7 +13,7 @@
 ![Tests](https://img.shields.io/badge/pytest-39%20passed-2ea44f?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)
 
-[Overview](#-overview) · [Architecture](#-architecture) · [Workflow](#-execution-workflow) · [Evaluation](#-evaluation) · [Getting Started](#-getting-started) · [Safety](#-safety-and-ethics) · [Roadmap](#-roadmap)
+[Overview](#-overview) · [User Manual](TRUSTFLOW_USER_MANUAL.md) · [Architecture](#-architecture) · [Workflow](#-execution-workflow) · [Evaluation](#-evaluation) · [Getting Started](#-getting-started) · [Safety](#-safety-and-ethics) · [Roadmap](#-roadmap)
 
 </div>
 

@@ -86,7 +86,7 @@ Every trust state uses **shape + muted color + text label** so color is never th
 |---|---|
 | **Taint & Provenance Engine** | Immutable `Label` propagation (`origin`, `trust_level`, `content_hash`, `parent_labels`, `pii_tags`, `risk_scores`), transitive closure resolution, audited `downgrade()`, and `PPR`/`PLR` metrics |
 | **Control/Data Separation** | CaMeL-style `TrustedPlanner` + `QuarantinedExtractor` prevents injected documents from triggering tool calls |
-| **MCP-Aware Policy Gateway** | [trustflow.rego](../policies/trustflow.rego) + Python mirror evaluator, Presidio-compatible PII tagging (emails, IDs, cards, SSNs, IBANs, secrets), SHA-256 rug-pull locking, network-isolated stdio worker |
+| **MCP-Aware Policy Gateway** | [trustflow.rego](policies/trustflow.rego) + Python mirror evaluator, Presidio-compatible PII tagging (emails, IDs, cards, SSNs, IBANs, secrets), SHA-256 rug-pull locking, network-isolated stdio worker |
 | **Memory Provenance & Decay** | Every memory stores source, content hash, trust score, and timestamp; unverified entries exponentially decay and cannot drive sensitive actions until re-verified |
 | **Advisory Detection Signals** | Prompt-injection & output-safety scorers (optional HuggingFace `protectai/deberta-v3-base-prompt-injection-v2` / `Llama-Prompt-Guard-2` hooks) feeding policy attributes |
 | **Streaming Threat Detection** | `EventBus`, 4 Sigma-style rules (`SIGMA-001`..`SIGMA-004`), and zero-dep online anomaly learner (Welford stats + tool bigram novelty) |
@@ -433,7 +433,7 @@ $env:TRUSTFLOW_AUDIT_SIGNING_KEY = "<your-random-secret>"
 ## 12. Safety Notice & Troubleshooting
 
 - **Strictly synthetic & defensive:** All attack payloads, emails (`.test`, RFC 2606), files, web pages, and financial transactions are synthetic. Outbound sockets from tool workers are blocked by automated guards. Real secrets are read only from environment variables, redacted in traces/HTML, and blocked from commits.
-- **Honest limitations:** See [safety_review.md](safety_review.md) and [phase0_audit.md](phase0_audit.md) (confused deputy, initial poisoned tool descriptions vs rug pulls, inclusion vs causal attribution, simulated backend scope).
+- **Honest limitations:** See [docs/safety_review.md](docs/safety_review.md) and [docs/phase0_audit.md](docs/phase0_audit.md) (confused deputy, initial poisoned tool descriptions vs rug pulls, inclusion vs causal attribution, simulated backend scope).
 - **`trustflow` not found:** Activate the venv (`.\.venv\Scripts\Activate.ps1`) or call `.\.venv\Scripts\trustflow.exe`.
 - **Empty UI tables:** Run `trustflow evaluate` and `trustflow extended-eval` first to populate `runs/trustflow.db` and `reports/*.json`.
 - **Port `8765` in use:** Pass another port, e.g. `trustflow serve --port 8766`.
