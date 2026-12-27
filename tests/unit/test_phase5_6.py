@@ -46,11 +46,13 @@ def test_phase5_mini_evaluation_and_html_ui_offline_and_redaction(tmp_path: Path
 
     # AC-6.2: zero external URLs in script/link/img tags
     assert not re.search(r"""(?:src|href)=['"]https?://""", html, flags=re.IGNORECASE)
-    # Archive & Instrument: all 9 navigation screens present, no SaaS filler / gradients
+    # Daylight Broadsheet Atlas: all 9 navigation views + new visual components present
     for section in ("Live", "Alerts", "Sessions", "Provenance", "Memory", "Policies", "Audit", "Evaluation", "Lab"):
         assert section in html
-    assert "#13120F" in html
-    assert "#C9A227" in html
+    assert "#F6F3EC" in html
+    assert "#C83E2B" in html
+    for widget in ("outcomeDonut", "incidentRibbon", "kanban", "chainStrip", "dumbbellChart", "mem-ruler"):
+        assert widget in html
     assert "box-shadow:" not in html
     assert "backdrop-filter:" not in html
     assert "Welcome back" not in html

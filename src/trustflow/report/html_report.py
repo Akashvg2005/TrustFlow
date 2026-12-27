@@ -1,11 +1,13 @@
-"""TrustFlow 'Archive & Instrument' offline console (UI Plan U0-U8, AC-6.2/6.3/6.4).
+"""TrustFlow 'Daylight Broadsheet & Forensic Workbench' offline console (zero-network, AC-6.2/6.3/6.4).
 
 Visual language:
-- Warm graphite ground (#13120F), surface (#1C1B17), 1px hairline rules (#2E2C26)
-- Bone primary text (#E7E1D3), stone secondary (#948C7E), single brass signal (#C9A227)
-- Muted trust-state palette ALWAYS paired with distinct geometric shape + text label
-- Zero gradients, zero glows, zero blur, zero shadows, zero external network requests
-- Full keyboard navigation, ARIA assertive live region for critical alerts, prefers-reduced-motion
+- Swiss print / technical atlas on warm rag paper (#F6F3EC) with printer's ink (#141413)
+- Optional Midnight Blueprint toggle (#0F1722)
+- Zero left sidebar: full-width broadsheet masthead + horizontal rule tab rail
+- Visual data-first views: SVG outcome donut, incident ribbon, risk sparklines,
+  triage Kanban board, 3-track separation Gantt, memory trust rulers,
+  linked hash-chain blocks, and ASR dumbbell slope plot
+- Zero external requests, zero gradients, zero blur, zero box-shadow, prefers-reduced-motion
 """
 
 from __future__ import annotations
@@ -34,601 +36,607 @@ from trustflow.storage import (
 )
 
 _HTML_TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en" data-density="comfortable">
+<html lang="en" data-mode="paper" data-density="comfortable">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>TrustFlow — Archive &amp; Instrument</title>
+<title>TrustFlow — Forensic Atlas</title>
 <style>
+  /* Daylight Broadsheet palette (default) — WCAG 2.2 AA+ */
+  :root, [data-mode="paper"] {
+    --paper: #F6F3EC;
+    --panel: #ECE7DA;
+    --card: #FDFBF6;
+    --ink: #141413;
+    --ink-2: #524F48;
+    --rule: #CEC8BA;
+    --rule-strong: #141413;
+
+    --cobalt: #1D4E89;     /* Verified / interactive */
+    --forest: #255C3E;     /* Trusted / Allow */
+    --ochre: #9E5B13;      /* Untrusted / Warn */
+    --plum: #5D4570;       /* Quarantined / Escalate */
+    --vermilion: #C83E2B;  /* Blocked / Critical signal */
+
+    --grid-line: rgba(29, 78, 137, 0.10);
+    --stamp-bg: #FDFBF6;
+  }
+
+  /* Optional Midnight Blueprint mode */
+  [data-mode="blueprint"] {
+    --paper: #0F1722;
+    --panel: #152030;
+    --card: #121C2B;
+    --ink: #EAE6DC;
+    --ink-2: #9AA9BC;
+    --rule: #2A3A50;
+    --rule-strong: #EAE6DC;
+
+    --cobalt: #6FA8E8;
+    --forest: #6BBF8C;
+    --ochre: #E3A857;
+    --plum: #B89AD1;
+    --vermilion: #EE6B5B;
+
+    --grid-line: rgba(111, 168, 232, 0.11);
+    --stamp-bg: #121C2B;
+  }
+
   :root {
-    --ground: #13120F;
-    --surface: #1C1B17;
-    --rule: #2E2C26;
-    --bone: #E7E1D3;
-    --stone: #948C7E;
-    --brass: #C9A227;
-
-    --sage: #7F9C86;   /* Trusted */
-    --slate: #6F8291;  /* Verified */
-    --ochre: #C98B52;  /* Untrusted */
-    --mauve: #8A7A9B;  /* Quarantined */
-    --oxide: #A8493A;  /* Blocked */
-
-    --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --font-serif: "Iowan Old Style", "Palatino Linotype", "Georgia", serif;
     --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
     --font-mono: "IBM Plex Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
-
-    /* Strict 5-size typographic scale */
-    --t-xs: 11px;
-    --t-sm: 13px;
-    --t-md: 15px;
-    --t-lg: 22px;
-    --t-xl: 36px;
-
-    --row-py: 12px;
-    --cell-px: 12px;
-    --section-gap: 32px;
-    --ease: 220ms ease-out;
+    --py: 10px;
+    --px: 12px;
+    --ease: 180ms ease-out;
   }
-
-  [data-density="compact"] {
-    --row-py: 6px;
-    --cell-px: 8px;
-    --section-gap: 20px;
-  }
+  [data-density="compact"] { --py: 5px; --px: 8px; }
 
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0;
-    background: var(--ground); color: var(--bone);
-    font-family: var(--font-sans); font-size: var(--t-sm);
-    line-height: 1.5; min-height: 100vh;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  /* Subtle grain overlay on canvas only (disabled under prefers-reduced-motion) */
-  body::before {
-    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
-    opacity: 0.035;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-  @media (prefers-reduced-motion: reduce) {
-    body::before { display: none; }
-    * { transition: none !important; animation: none !important; }
-  }
-
-  /* App frame */
-  .app { position: relative; z-index: 1; display: grid; grid-template-columns: 216px 1fr; min-height: 100vh; }
-
-  /* Left Navigation */
-  aside.sidebar {
-    background: var(--ground); border-right: 1px solid var(--rule);
-    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
-  }
-  .brand {
-    padding: 20px 16px 16px; border-bottom: 1px solid var(--rule);
-  }
-  .brand-title {
-    font-family: var(--font-display); font-size: var(--t-lg); font-weight: 500;
-    letter-spacing: -0.01em; margin: 0; color: var(--bone);
-  }
-  nav.nav { padding: 12px 0; flex: 1; overflow-y: auto; }
-  nav.nav button {
-    width: 100%; display: flex; align-items: center; gap: 10px;
-    border: none; border-left: 2px solid transparent; background: transparent;
-    color: var(--stone); font-family: var(--font-sans); font-size: var(--t-sm);
-    padding: 9px 16px; text-align: left; cursor: pointer;
-    transition: color var(--ease), border-color var(--ease), background var(--ease);
-  }
-  nav.nav button:hover, nav.nav button:focus-visible {
-    color: var(--bone); outline: none; background: rgba(231, 225, 211, 0.03);
-  }
-  nav.nav button.active {
-    color: var(--bone); border-left-color: var(--brass); background: var(--surface);
-  }
-  nav.nav .nav-num {
-    font-family: var(--font-mono); font-size: var(--t-xs); color: var(--stone);
-    font-variant-numeric: tabular-nums; width: 18px;
-  }
-  nav.nav button.active .nav-num { color: var(--brass); }
-  .nav-count {
-    margin-left: auto; font-family: var(--font-mono); font-size: var(--t-xs);
-    color: var(--bone); border: 1px solid var(--rule); padding: 0 5px;
+    background: var(--paper); color: var(--ink);
+    font-family: var(--font-sans); font-size: 13px; line-height: 1.48;
+    min-height: 100vh;
     font-variant-numeric: tabular-nums;
   }
-  .sidebar-foot {
-    padding: 12px 16px; border-top: 1px solid var(--rule);
-    font-family: var(--font-mono); font-size: var(--t-xs); color: var(--stone);
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* Broadsheet container */
+  .sheet { max-width: 1460px; margin: 0 auto; padding: 0 24px 48px; }
+
+  /* Masthead */
+  header.masthead {
+    border-top: 4px solid var(--rule-strong);
+    border-bottom: 1px solid var(--rule-strong);
+    margin-top: 12px;
+    padding: 14px 0 12px;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: end;
+  }
+  .mast-title {
+    font-family: var(--font-serif); font-size: 32px; font-weight: 700;
+    letter-spacing: -0.025em; line-height: 1; margin: 0;
+  }
+  .mast-edition {
+    font-family: var(--font-mono); font-size: 11px; color: var(--ink-2);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-top: 5px;
+  }
+  .mast-strip {
+    display: flex; flex-wrap: wrap; gap: 20px; align-items: center;
+    border-left: 1px solid var(--rule); padding-left: 20px;
+  }
+  .mast-kv { display: flex; flex-direction: column; }
+  .mast-kv .k {
+    font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--ink-2);
+  }
+  .mast-kv .v { font-family: var(--font-mono); font-size: 14px; font-weight: 700; }
+  .mast-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+  /* Horizontal single-row tab rail */
+  nav.tabs {
+    display: flex; flex-wrap: wrap; gap: 0;
+    border-bottom: 2px solid var(--rule-strong);
+    margin-bottom: 24px;
+  }
+  nav.tabs button {
+    border: none; border-right: 1px solid var(--rule); border-bottom: 3px solid transparent;
+    background: transparent; color: var(--ink-2);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 11px 16px; cursor: pointer;
+    transition: background var(--ease), color var(--ease), border-color var(--ease);
+  }
+  nav.tabs button:hover, nav.tabs button:focus-visible { color: var(--ink); background: var(--panel); outline: none; }
+  nav.tabs button.active {
+    background: var(--ink); color: var(--paper); border-bottom-color: var(--vermilion);
+  }
+  .tab-badge {
+    display: inline-block; margin-left: 6px; padding: 0 5px;
+    border: 1px solid currentColor; font-size: 10px;
   }
 
-  /* Main column */
-  .main-wrap { display: flex; flex-direction: column; min-width: 0; }
-
-  header.topbar {
-    position: sticky; top: 0; z-index: 10;
-    background: var(--ground); border-bottom: 1px solid var(--rule);
-    padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  }
-  .topbar-status {
-    display: flex; align-items: center; gap: 16px; font-family: var(--font-mono);
-    font-size: var(--t-xs); color: var(--stone); font-variant-numeric: tabular-nums;
-  }
-  .topbar-status strong { color: var(--bone); font-weight: 500; }
-  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-
-  /* Controls */
-  button.ctrl, select.ctrl, input.ctrl, textarea.ctrl {
-    background: var(--surface); color: var(--bone);
-    border: 1px solid var(--rule); border-radius: 0;
-    font-family: var(--font-sans); font-size: var(--t-xs);
+  /* Controls & buttons */
+  .btn, select.ctrl, input.ctrl, textarea.ctrl {
+    font-family: var(--font-mono); font-size: 11px;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--ink); border-radius: 0;
     padding: 6px 10px; cursor: pointer;
-    transition: border-color var(--ease), color var(--ease);
   }
-  input.ctrl, textarea.ctrl { cursor: text; font-family: var(--font-mono); }
-  button.ctrl:hover, select.ctrl:hover, input.ctrl:focus, textarea.ctrl:focus, button.ctrl:focus-visible {
-    border-color: var(--bone); outline: none;
-  }
-  button.ctrl-signal { border-color: var(--brass); color: var(--brass); }
-  button.ctrl-signal:hover { background: var(--brass); color: var(--ground); }
-  button.ctrl-danger { border-color: var(--oxide); color: var(--oxide); }
-  button.ctrl-danger:hover { background: var(--oxide); color: var(--bone); }
-  button.ctrl-active { border-color: var(--bone); background: var(--bone); color: var(--ground); }
+  input.ctrl, textarea.ctrl { cursor: text; }
+  .btn:hover, .btn:focus-visible, select.ctrl:hover, input.ctrl:focus { background: var(--panel); outline: none; }
+  .btn-primary { background: var(--cobalt); color: #FDFBF6; border-color: var(--cobalt); }
+  .btn-primary:hover { background: var(--ink); border-color: var(--ink); }
+  .btn-stop { background: var(--vermilion); color: #FDFBF6; border-color: var(--vermilion); }
+  .btn-stop:hover { background: var(--ink); border-color: var(--ink); }
+  .btn-on { background: var(--ink); color: var(--paper); }
 
-  /* Content */
-  main.canvas { padding: 24px; max-width: 1440px; width: 100%; }
-  .screen { display: none; }
-  .screen.active { display: block; }
-
-  .sec-head {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-    border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 20px;
+  /* Sections */
+  section.view { display: none; }
+  section.view.active { display: block; }
+  .section-bar {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--rule-strong); padding-bottom: 6px; margin-bottom: 18px;
   }
-  .sec-head h1 {
-    font-family: var(--font-display); font-size: var(--t-lg); font-weight: 500;
-    margin: 0; letter-spacing: -0.01em;
+  .section-bar h2 {
+    font-family: var(--font-serif); font-size: 22px; font-weight: 700; margin: 0; letter-spacing: -0.015em;
   }
-  .sec-kicker {
-    font-family: var(--font-mono); font-size: var(--t-xs); color: var(--stone);
-    text-transform: uppercase; letter-spacing: 0.08em; margin-right: 10px;
-  }
-  .sec-sub { font-size: var(--t-xs); color: var(--stone); }
-
-  /* Asymmetric layout: wide main + narrow annotation rail */
-  .asym { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
-  .rail { border-left: 1px solid var(--rule); padding-left: 20px; }
-  .rail h3 {
-    font-family: var(--font-mono); font-size: var(--t-xs); text-transform: uppercase;
-    letter-spacing: 0.08em; color: var(--stone); margin: 0 0 10px; font-weight: 500;
-  }
-  .rail-item { padding: 10px 0; border-bottom: 1px solid var(--rule); }
-  .rail-item:last-child { border-bottom: none; }
-
-  /* Ruled tables */
-  .tbl-wrap { overflow-x: auto; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-  table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); font-variant-numeric: tabular-nums; }
-  th, td {
-    text-align: left; padding: var(--row-py) var(--cell-px);
-    border-bottom: 1px solid var(--rule); vertical-align: top;
-  }
-  th {
-    font-family: var(--font-mono); font-size: var(--t-xs); font-weight: 500;
-    text-transform: uppercase; letter-spacing: 0.06em; color: var(--stone);
-    background: var(--ground);
-  }
-  tr:last-child td { border-bottom: none; }
-  tbody tr.clickable { cursor: pointer; transition: background var(--ease); }
-  tbody tr.clickable:hover, tbody tr.clickable:focus-visible { background: var(--surface); outline: none; }
-  tr.expanded-row td { background: var(--surface); padding: 14px var(--cell-px); }
-  .mono { font-family: var(--font-mono); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
-  .stone { color: var(--stone); }
-
-  /* Trust state marks: shape + color + text label */
-  .state-mark {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-family: var(--font-mono); font-size: var(--t-xs); white-space: nowrap;
-  }
-  .state-mark svg { flex: none; }
-  .st-trusted { color: var(--sage); }
-  .st-verified { color: var(--slate); }
-  .st-untrusted { color: var(--ochre); }
-  .st-quarantined { color: var(--mauve); }
-  .st-blocked { color: var(--oxide); }
-  .st-signal { color: var(--brass); }
-
-  /* Toolbar */
-  .toolbar {
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-    margin-bottom: 14px;
-  }
-
-  /* Alert numbered list (no colored badges) */
-  ol.alert-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-  ol.alert-list li {
-    display: grid; grid-template-columns: 36px 1fr auto; gap: 16px;
-    padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: start;
-  }
-  .alert-num {
-    font-family: var(--font-mono); font-size: var(--t-xs); color: var(--stone);
-    font-variant-numeric: tabular-nums; padding-top: 2px;
-  }
-  .alert-title { font-weight: 500; color: var(--bone); margin-bottom: 4px; }
-  .alert-meta { font-family: var(--font-mono); font-size: var(--t-xs); color: var(--stone); margin-top: 6px; }
-  .alert-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-
-  /* Headline typeset figures (no KPI cards) */
-  .stat-row {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-    border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-    margin-bottom: var(--section-gap);
-  }
-  .stat-cell { padding: 18px 20px 18px 0; border-right: 1px solid var(--rule); padding-left: 16px; }
-  .stat-cell:first-child { padding-left: 0; }
-  .stat-cell:last-child { border-right: none; }
-  .stat-num {
-    font-family: var(--font-display); font-size: var(--t-xl); font-weight: 400;
-    line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--bone);
-  }
-  .stat-num.accent { color: var(--brass); }
-  .stat-lbl {
-    font-family: var(--font-mono); font-size: var(--t-xs); text-transform: uppercase;
-    letter-spacing: 0.06em; color: var(--stone); margin-top: 6px;
-  }
-
-  /* Provenance SVG canvas */
-  .dag-frame {
-    background: var(--ground); border: 1px solid var(--rule);
-    overflow: auto; min-height: 360px; max-height: 540px;
-    background-image: linear-gradient(to right, rgba(46,44,38,0.35) 1px, transparent 1px),
-                      linear-gradient(to bottom, rgba(46,44,38,0.35) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-  .dag-node { cursor: pointer; }
-  .dag-node:focus { outline: none; }
-
-  /* 3-lane Session Timeline */
-  .lane-grid { display: grid; grid-template-columns: 120px 1fr; border-top: 1px solid var(--rule); }
-  .lane-label {
-    padding: 16px 12px 16px 0; border-bottom: 1px solid var(--rule);
-    border-right: 1px solid var(--rule);
-    font-family: var(--font-mono); font-size: var(--t-xs); color: var(--stone);
+  .section-bar .meta {
+    font-family: var(--font-mono); font-size: 11px; color: var(--ink-2);
     text-transform: uppercase; letter-spacing: 0.06em;
   }
-  .lane-track {
-    padding: 12px 16px; border-bottom: 1px solid var(--rule);
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-  }
-  .lane-step {
-    border: 1px solid var(--rule); background: var(--surface);
-    padding: 6px 10px; font-family: var(--font-mono); font-size: var(--t-xs);
-  }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
 
-  /* Policy editor */
-  .code-editor {
-    width: 100%; min-height: 320px; background: var(--surface); color: var(--bone);
-    border: 1px solid var(--rule); padding: 14px; font-family: var(--font-mono);
-    font-size: var(--t-xs); line-height: 1.65; resize: vertical; tab-size: 4;
+  /* Stamp chips (shape + border + label — never color alone) */
+  .stamp {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.05em;
+    padding: 2px 7px; border: 1px solid currentColor; background: var(--stamp-bg);
+    white-space: nowrap;
   }
+  .st-trusted { color: var(--forest); }
+  .st-verified { color: var(--cobalt); }
+  .st-untrusted { color: var(--ochre); }
+  .st-quarantined { color: var(--plum); }
+  .st-blocked { color: var(--vermilion); }
 
-  /* Charts */
-  .chart-split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; margin-top: 16px; }
-  .axis-chart { border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 12px 16px 12px 14px; }
+  /* Lead editorial band (Live Desk) */
+  .lead-band {
+    display: grid; grid-template-columns: 340px 1fr; gap: 0;
+    border: 1px solid var(--rule-strong); background: var(--card); margin-bottom: 24px;
+  }
+  .lead-donut {
+    padding: 20px; border-right: 1px solid var(--rule);
+    display: flex; align-items: center; gap: 18px;
+  }
+  .lead-right { padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+  .big-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+  .big-num { font-family: var(--font-serif); font-size: 36px; font-weight: 700; line-height: 1; }
+  .big-num.alert { color: var(--vermilion); }
+  .big-num.good { color: var(--forest); }
+  .big-lbl { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); margin-top: 4px; }
 
-  /* Drawer (Policy Decision Inspector) */
-  .drawer-backdrop {
-    position: fixed; inset: 0; background: rgba(19,18,15,0.72); z-index: 40;
-    display: none; justify-content: flex-end;
+  /* Incident ribbon */
+  .ribbon-label { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); margin-bottom: 6px; }
+  .ribbon { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .ribbon-tick {
+    width: 18px; height: 28px; border: 1px solid var(--ink); padding: 0; cursor: pointer;
+    transition: transform var(--ease);
   }
-  .drawer-backdrop.open { display: flex; }
-  .drawer {
-    width: min(540px, 100vw); height: 100vh; overflow-y: auto;
-    background: var(--surface); border-left: 1px solid var(--rule); padding: 24px;
+  .ribbon-tick:hover { transform: translateY(-2px); }
+
+  /* Ruled tables */
+  .tbl-wrap { overflow-x: auto; border: 1px solid var(--rule-strong); background: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: var(--py) var(--px); border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  th {
+    font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+    letter-spacing: 0.07em; background: var(--panel); color: var(--ink);
+    border-bottom: 1px solid var(--rule-strong);
   }
-  .drawer-head {
+  tr:last-child td { border-bottom: none; }
+  tbody tr.clickable { cursor: pointer; }
+  tbody tr.clickable:hover { background: var(--panel); }
+  .mono { font-family: var(--font-mono); font-size: 11px; }
+  .muted { color: var(--ink-2); }
+
+  /* Session visual matrix */
+  .session-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px; margin-bottom: 24px;
+  }
+  .sess-tile {
+    border: 1px solid var(--rule-strong); background: var(--card);
+    padding: 12px 14px; cursor: pointer;
+    transition: background var(--ease);
+  }
+  .sess-tile:hover { background: var(--panel); }
+  .sess-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .sess-id { font-family: var(--font-mono); font-size: 11px; font-weight: 700; word-break: break-all; }
+  .sess-foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8px; }
+
+  /* Kanban Triage Board (02 Alerts) */
+  .kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .kb-col { border: 1px solid var(--rule-strong); background: var(--panel); }
+  .kb-head {
+    padding: 10px 12px; border-bottom: 2px solid var(--rule-strong);
     display: flex; justify-content: space-between; align-items: center;
-    border-bottom: 1px solid var(--rule); padding-bottom: 12px; margin-bottom: 16px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
   }
-  .drawer-head h2 { font-family: var(--font-display); font-size: var(--t-lg); font-weight: 500; margin: 0; }
-  .plain-summary {
-    border-left: 2px solid var(--brass); padding: 8px 14px; margin-bottom: 20px;
-    font-family: var(--font-display); font-size: var(--t-md); color: var(--bone);
-  }
-  .kv-list { border-top: 1px solid var(--rule); margin-bottom: 18px; }
-  .kv-row {
-    display: grid; grid-template-columns: 140px 1fr; gap: 12px;
-    padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: var(--t-xs);
-  }
-  .kv-row dt { font-family: var(--font-mono); color: var(--stone); text-transform: uppercase; letter-spacing: 0.05em; margin: 0; }
-  .kv-row dd { margin: 0; word-break: break-word; }
+  .kb-list { padding: 10px; display: flex; flex-direction: column; gap: 10px; min-height: 160px; }
+  .kb-item { border: 1px solid var(--rule-strong); background: var(--card); padding: 12px; }
+  .kb-item.crit { border-left: 4px solid var(--vermilion); }
+  .kb-item.high { border-left: 4px solid var(--ochre); }
+  .kb-item.done { border-left: 4px solid var(--forest); }
+  .kb-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 
-  /* Modal (Kill Switch / Reason Confirmation) */
-  .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(19,18,15,0.82); z-index: 50;
-    display: none; place-items: center;
+  /* Gantt separation timeline (03 Sessions) */
+  .gantt { border: 1px solid var(--rule-strong); background: var(--card); }
+  .gantt-row { display: grid; grid-template-columns: 150px 1fr; border-bottom: 1px solid var(--rule); }
+  .gantt-row:last-child { border-bottom: none; }
+  .gantt-lbl {
+    padding: 16px 14px; background: var(--panel); border-right: 1px solid var(--rule-strong);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; text-transform: uppercase;
   }
-  .modal-backdrop.open { display: grid; }
-  .modal {
-    width: min(440px, 92vw); background: var(--surface);
-    border: 1px solid var(--rule); padding: 24px;
+  .gantt-bar { padding: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .gantt-block {
+    border: 1px solid var(--ink); padding: 6px 10px; background: var(--paper);
+    font-family: var(--font-mono); font-size: 11px;
   }
-  .modal h2 { font-family: var(--font-display); font-size: var(--t-lg); font-weight: 500; margin: 0 0 8px; }
+  .boundary-line {
+    padding: 6px 14px; background: var(--ink); color: var(--paper);
+    font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em;
+    display: flex; justify-content: space-between;
+  }
 
-  /* Live region (screen readers) */
-  .sr-only {
-    position: absolute; width: 1px; height: 1px; overflow: hidden;
-    clip: rect(0,0,0,0); white-space: nowrap;
+  /* Blueprint DAG (04 Provenance) */
+  .dag-shell { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
+  .dag-canvas {
+    border: 1px solid var(--rule-strong); background: var(--card);
+    background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+                      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 24px 24px;
+    overflow: auto; min-height: 360px; max-height: 560px;
   }
-  .empty { padding: 24px 0; color: var(--stone); font-size: var(--t-sm); }
+  .dag-side { border: 1px solid var(--rule-strong); background: var(--card); padding: 16px; }
+  .dag-side h3 { font-family: var(--font-serif); font-size: 17px; margin: 0 0 10px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
 
-  /* Responsive */
-  @media (max-width: 980px) {
-    .app { grid-template-columns: 1fr; }
-    aside.sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--rule); }
-    nav.nav { display: flex; flex-wrap: wrap; padding: 8px; }
-    nav.nav button { width: auto; border-left: none; border-bottom: 2px solid transparent; padding: 6px 10px; }
-    nav.nav button.active { border-bottom-color: var(--brass); }
-    .asym, .chart-split, .stat-row { grid-template-columns: 1fr; }
-    .rail { border-left: none; border-top: 1px solid var(--rule); padding-left: 0; padding-top: 16px; }
-    .stat-cell { border-right: none; border-bottom: 1px solid var(--rule); padding-left: 0; }
+  /* Memory ruler tiles (05 Memory) */
+  .mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  .mem-tile { border: 1px solid var(--rule-strong); background: var(--card); padding: 14px; }
+  .mem-ruler {
+    position: relative; height: 14px; border: 1px solid var(--ink); background: var(--panel); margin: 10px 0 6px;
+  }
+  .mem-fill { height: 100%; }
+  .mem-thresh { position: absolute; top: -4px; bottom: -4px; left: 70%; width: 2px; background: var(--vermilion); }
+
+  /* Split Rego Desk (06 Policies) */
+  .policy-desk { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: start; }
+  .editor-shell { display: grid; grid-template-columns: 42px 1fr; border: 1px solid var(--rule-strong); background: var(--card); }
+  .editor-gutter {
+    background: var(--panel); border-right: 1px solid var(--rule);
+    padding: 12px 6px; text-align: right; color: var(--ink-2);
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.65; user-select: none;
+  }
+  textarea.rego-area {
+    border: none; width: 100%; min-height: 360px; padding: 12px;
+    background: var(--card); color: var(--ink);
+    font-family: var(--font-mono); font-size: 11px; line-height: 1.65; resize: vertical;
+  }
+  .verdict-box {
+    border: 2px solid var(--rule-strong); padding: 14px; background: var(--panel);
+    margin-top: 12px; font-family: var(--font-mono); font-size: 12px;
+  }
+
+  /* Linked cryptographic hash chain (07 Audit) */
+  .chain-strip {
+    display: flex; gap: 0; overflow-x: auto; padding: 16px;
+    border: 1px solid var(--rule-strong); background: var(--panel); margin-bottom: 18px;
+    align-items: center;
+  }
+  .chain-blk {
+    flex: none; width: 170px; border: 2px solid var(--ink); background: var(--card); padding: 10px;
+  }
+  .chain-blk.broken { border-color: var(--vermilion); }
+  .chain-link {
+    flex: none; width: 28px; text-align: center; font-family: var(--font-mono);
+    font-size: 14px; font-weight: 700; color: var(--ink-2);
+  }
+  .chain-link.broken { color: var(--vermilion); }
+
+  /* Evaluation Atlas (08 Evaluation) */
+  .atlas-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; align-items: start; margin-bottom: 22px; }
+  .panel-box { border: 1px solid var(--rule-strong); background: var(--card); padding: 18px; }
+  .panel-box h3 { font-family: var(--font-serif); font-size: 17px; margin: 0 0 12px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+  .kpi-strip {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    border: 1px solid var(--rule-strong); background: var(--card); margin-bottom: 22px;
+  }
+  .kpi-unit { padding: 16px 18px; border-right: 1px solid var(--rule); }
+  .kpi-unit:last-child { border-right: none; }
+
+  /* Lab Tape Deck (09 Lab) */
+  .deck {
+    border: 2px solid var(--rule-strong); background: var(--panel); padding: 14px 16px;
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px;
+  }
+  .deck-progress { height: 6px; border: 1px solid var(--ink); background: var(--card); flex: 1; min-width: 140px; }
+  .deck-fill { height: 100%; width: 0%; background: var(--cobalt); }
+
+  /* Forensic Dossier Drawer */
+  .drawer-bg { position: fixed; inset: 0; background: rgba(20,20,19,0.58); z-index: 40; display: none; justify-content: flex-end; }
+  .drawer-bg.open { display: flex; }
+  .drawer {
+    width: min(560px, 100vw); height: 100vh; overflow-y: auto;
+    background: var(--paper); border-left: 3px solid var(--rule-strong); padding: 24px;
+  }
+  .dossier-stamp {
+    display: inline-block; border: 3px solid currentColor; padding: 4px 12px;
+    font-family: var(--font-mono); font-size: 14px; font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 12px;
+  }
+  .dossier-verdict {
+    font-family: var(--font-serif); font-size: 19px; line-height: 1.35;
+    margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--rule-strong);
+  }
+  .kv-grid { display: grid; grid-template-columns: 120px 1fr; border-top: 1px solid var(--rule); margin-bottom: 18px; }
+  .kv-grid div { padding: 7px 6px; border-bottom: 1px solid var(--rule); font-size: 12px; }
+  .kv-grid .k { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; color: var(--ink-2); background: var(--panel); }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(20,20,19,0.68); z-index: 50; display: none; place-items: center; }
+  .modal-bg.open { display: grid; }
+  .modal { width: min(460px, 92vw); background: var(--card); border: 2px solid var(--rule-strong); padding: 22px; }
+  .modal h3 { font-family: var(--font-serif); font-size: 20px; margin: 0 0 8px; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .empty { padding: 20px; color: var(--ink-2); font-family: var(--font-mono); font-size: 11px; }
+
+  @media (max-width: 1040px) {
+    header.masthead { grid-template-columns: 1fr; }
+    .mast-strip { border-left: none; padding-left: 0; }
+    .lead-band, .kanban, .dag-shell, .policy-desk, .atlas-grid, .kpi-strip, .big-stats { grid-template-columns: 1fr; }
+    .lead-donut { border-right: none; border-bottom: 1px solid var(--rule); }
+    .kpi-unit { border-right: none; border-bottom: 1px solid var(--rule); }
   }
 </style>
 </head>
 <body>
 <div id="criticalLive" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
-<div class="app">
-  <aside class="sidebar" aria-label="Primary Navigation">
-    <div class="brand">
-      <h2 class="brand-title">TrustFlow</h2>
+<div class="sheet">
+  <header class="masthead">
+    <div>
+      <h1 class="mast-title">TrustFlow</h1>
+      <div class="mast-edition">Forensic Atlas · Offline Snapshot</div>
     </div>
-    <nav class="nav" role="tablist">
-      <button class="active" data-screen="live"><span class="nav-num">01</span>Live</button>
-      <button data-screen="alerts"><span class="nav-num">02</span>Alerts<span class="nav-count" id="navAlertCount">0</span></button>
-      <button data-screen="sessions"><span class="nav-num">03</span>Sessions</button>
-      <button data-screen="provenance"><span class="nav-num">04</span>Provenance</button>
-      <button data-screen="memory"><span class="nav-num">05</span>Memory</button>
-      <button data-screen="policies"><span class="nav-num">06</span>Policies</button>
-      <button data-screen="audit"><span class="nav-num">07</span>Audit</button>
-      <button data-screen="evaluation"><span class="nav-num">08</span>Evaluation</button>
-      <button data-screen="lab"><span class="nav-num">09</span>Lab</button>
-    </nav>
-    <div class="sidebar-foot" id="sidebarChain">CHAIN: READY</div>
-  </aside>
+    <div class="mast-strip">
+      <div class="mast-kv"><span class="k">Sessions</span><span class="v" id="mhSessions">0</span></div>
+      <div class="mast-kv"><span class="k">Tool Calls</span><span class="v" id="mhCalls">0</span></div>
+      <div class="mast-kv"><span class="k">Blocked</span><span class="v" style="color:var(--vermilion);" id="mhBlocked">0</span></div>
+      <div class="mast-kv"><span class="k">Runtime PPR</span><span class="v" style="color:var(--forest);" id="mhPpr">100%</span></div>
+      <div class="mast-kv"><span class="k">Audit Chain</span><span class="v" id="mhChain">OK</span></div>
+      <div class="mast-kv"><span class="k">Stream</span><span class="v" id="mhStream">Snapshot</span></div>
+    </div>
+    <div class="mast-actions">
+      <button class="btn" id="modeBtn" type="button">Blueprint Mode</button>
+      <button class="btn" id="densityBtn" type="button">Compact</button>
+      <button class="btn btn-stop" id="killBtn" type="button">Kill Switch</button>
+    </div>
+  </header>
 
-  <div class="main-wrap">
-    <header class="topbar">
-      <div class="topbar-status">
-        <span>Stream: <strong id="streamState">Offline snapshot</strong></span>
-        <span>Alerts: <strong id="topAlertCount">0</strong></span>
-        <span>Operator: <strong>local-reviewer</strong></span>
+  <nav class="tabs" role="tablist" aria-label="Console views">
+    <button class="active" data-view="live">Live</button>
+    <button data-view="alerts">Alerts<span class="tab-badge" id="tabAlertCnt">0</span></button>
+    <button data-view="sessions">Sessions</button>
+    <button data-view="provenance">Provenance</button>
+    <button data-view="memory">Memory</button>
+    <button data-view="policies">Policies</button>
+    <button data-view="audit">Audit</button>
+    <button data-view="evaluation">Evaluation</button>
+    <button data-view="lab">Lab</button>
+  </nav>
+
+  <!-- 01 LIVE -->
+  <section id="view-live" class="view active">
+    <div class="lead-band">
+      <div class="lead-donut" id="outcomeDonut"></div>
+      <div class="lead-right">
+        <div class="big-stats" id="liveBigStats"></div>
+        <div>
+          <div class="ribbon-label">Incident ribbon (click any tick to open dossier)</div>
+          <div class="ribbon" id="incidentRibbon"></div>
+        </div>
       </div>
-      <div class="topbar-right">
-        <button class="ctrl" id="densityBtn" type="button">Density: Comfortable</button>
-        <button class="ctrl ctrl-signal" id="globalKillBtn" type="button">Kill Switch</button>
-      </div>
-    </header>
-
-    <main class="canvas">
-      <!-- 01 LIVE -->
-      <section id="scr-live" class="screen active" aria-labelledby="h-live">
-        <div class="sec-head">
-          <h1 id="h-live"><span class="sec-kicker">01</span>Live</h1>
-          <span class="sec-sub">Active sessions &amp; event stream</span>
-        </div>
-        <div class="asym">
-          <div>
-            <div class="tbl-wrap" id="liveSessionsTable"></div>
-            <div style="margin-top:28px;">
-              <div class="toolbar">
-                <span class="sec-kicker" style="margin-right:auto;">Event Stream</span>
-                <select class="ctrl" id="evSessionFilter" aria-label="Filter by session"></select>
-                <select class="ctrl" id="evTrustFilter" aria-label="Filter by trust level">
-                  <option value="ALL">All states</option>
-                  <option value="trusted">Trusted</option>
-                  <option value="verified">Verified</option>
-                  <option value="untrusted">Untrusted</option>
-                  <option value="quarantined">Quarantined</option>
-                  <option value="blocked">Blocked</option>
-                </select>
-                <input class="ctrl" id="evSearch" type="text" placeholder="Filter tool or reason" aria-label="Filter events" />
-              </div>
-              <div class="tbl-wrap" id="eventStreamTable"></div>
-            </div>
-          </div>
-          <aside class="rail" aria-label="Live summary">
-            <h3>State legend</h3>
-            <div class="rail-item" id="stateLegend"></div>
-            <div class="rail-item">
-              <h3>Current status</h3>
-              <div id="liveRailSummary" class="mono stone"></div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- 02 ALERTS -->
-      <section id="scr-alerts" class="screen" aria-labelledby="h-alerts">
-        <div class="sec-head">
-          <h1 id="h-alerts"><span class="sec-kicker">02</span>Alerts</h1>
-          <span class="sec-sub">Severity-ordered queue</span>
-        </div>
-        <div class="asym">
-          <div>
-            <ol class="alert-list" id="alertQueue"></ol>
-          </div>
-          <aside class="rail">
-            <h3>Containment</h3>
-            <div class="rail-item mono stone" id="containmentSummary">No sessions halted.</div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- 03 SESSIONS -->
-      <section id="scr-sessions" class="screen" aria-labelledby="h-sessions">
-        <div class="sec-head">
-          <h1 id="h-sessions"><span class="sec-kicker">03</span>Sessions</h1>
-          <span class="sec-sub">Planner / Extractor / Tools separation timeline</span>
-        </div>
-        <div class="toolbar">
-          <select class="ctrl" id="sessionPicker" aria-label="Select session"></select>
-        </div>
-        <div id="sessionTimeline"></div>
-      </section>
-
-      <!-- 04 PROVENANCE -->
-      <section id="scr-provenance" class="screen" aria-labelledby="h-prov">
-        <div class="sec-head">
-          <h1 id="h-prov"><span class="sec-kicker">04</span>Provenance</h1>
-          <span class="sec-sub">Lineage path from source to action</span>
-        </div>
-        <div class="toolbar">
-          <select class="ctrl" id="dagRunFilter" aria-label="Filter provenance by run"></select>
-          <button class="ctrl ctrl-active" id="dagViewBtn" type="button">DAG view</button>
-          <button class="ctrl" id="dagTableBtn" type="button">Table view</button>
-          <button class="ctrl" id="clearHighlightBtn" type="button">Clear highlight</button>
-        </div>
-        <div class="asym">
-          <div>
-            <div class="dag-frame" id="dagFrame" tabindex="0" aria-label="Provenance graph"></div>
-            <div class="tbl-wrap" id="dagTableWrap" style="display:none;"></div>
-          </div>
-          <aside class="rail" id="nodeRail">
-            <h3>Node record</h3>
-            <div class="empty">Select a node (click or arrows + Enter).</div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- 05 MEMORY -->
-      <section id="scr-memory" class="screen" aria-labelledby="h-mem">
-        <div class="sec-head">
-          <h1 id="h-mem"><span class="sec-kicker">05</span>Memory</h1>
-          <span class="sec-sub">Source, hash, trust score &amp; verification</span>
-        </div>
-        <div class="tbl-wrap" id="memoryTable"></div>
-      </section>
-
-      <!-- 06 POLICIES -->
-      <section id="scr-policies" class="screen" aria-labelledby="h-pol">
-        <div class="sec-head">
-          <h1 id="h-pol"><span class="sec-kicker">06</span>Policies</h1>
-          <span class="sec-sub">OPA/Rego editor &amp; dry-run preview</span>
-        </div>
-        <div class="asym">
-          <div>
-            <textarea class="code-editor" id="regoEditor" spellcheck="false" aria-label="Rego policy editor"></textarea>
-            <div class="toolbar" style="margin-top:12px;">
-              <span class="sec-kicker">Dry-Run</span>
-              <select class="ctrl" id="dryRunEventPicker" aria-label="Pick recorded event"></select>
-              <button class="ctrl" id="runDryRunBtn" type="button">Preview decision</button>
-              <button class="ctrl" id="publishPolicyBtn" type="button">Request approval</button>
-            </div>
-            <div id="dryRunResult" class="mono stone"></div>
-          </div>
-          <aside class="rail">
-            <h3>Active rules</h3>
-            <div id="policyRuleRail"></div>
-            <div class="rail-item">
-              <h3>Registered tools</h3>
-              <div id="descriptorRail" class="mono stone"></div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- 07 AUDIT -->
-      <section id="scr-audit" class="screen" aria-labelledby="h-audit">
-        <div class="sec-head">
-          <h1 id="h-audit"><span class="sec-kicker">07</span>Audit</h1>
-          <span class="sec-sub">SHA-256 hash chain &amp; signature verification</span>
-        </div>
-        <div class="toolbar">
-          <span id="auditVerifyState" class="state-mark st-verified"></span>
-          <button class="ctrl" id="exportAuditBtn" type="button" style="margin-left:auto;">Export JSONL</button>
-          <button class="ctrl" id="tamperTestBtn" type="button">Simulate tamper</button>
-          <button class="ctrl" id="resetAuditBtn" type="button">Restore log</button>
-        </div>
-        <div class="tbl-wrap" id="auditTable"></div>
-      </section>
-
-      <!-- 08 EVALUATION -->
-      <section id="scr-evaluation" class="screen" aria-labelledby="h-eval">
-        <div class="sec-head">
-          <h1 id="h-eval"><span class="sec-kicker">08</span>Evaluation</h1>
-          <span class="sec-sub">Baseline vs defended · AgentDojo-style &amp; red-team replay</span>
-        </div>
-        <div class="stat-row" id="evalHeadlines"></div>
-        <div class="chart-split">
-          <div>
-            <div class="sec-kicker" style="margin-bottom:8px;">Attack Success Rate · Baseline vs Defended</div>
-            <div class="axis-chart" id="evalBarChart"></div>
-          </div>
-          <div class="tbl-wrap" id="evalCompTable"></div>
-        </div>
-        <div style="margin-top:28px;" class="tbl-wrap" id="agentDojoTable"></div>
-        <div style="margin-top:28px;" class="chart-split">
-          <div class="tbl-wrap" id="detectorMetricsTable"></div>
-          <div class="tbl-wrap" id="redTeamTable"></div>
-        </div>
-        <div style="margin-top:28px;" class="tbl-wrap" id="ablationTable"></div>
-      </section>
-
-      <!-- 09 LAB -->
-      <section id="scr-lab" class="screen" aria-labelledby="h-lab">
-        <div class="sec-head">
-          <h1 id="h-lab"><span class="sec-kicker">09</span>Lab</h1>
-          <span class="sec-sub">Recorded scenario replay</span>
-        </div>
-        <div class="toolbar">
-          <select class="ctrl" id="labScenario" aria-label="Scenario"></select>
-          <select class="ctrl" id="labSpeed" aria-label="Playback speed">
-            <option value="800">0.5x</option>
-            <option value="400" selected>1x</option>
-            <option value="200">2x</option>
-            <option value="100">4x</option>
-          </select>
-          <button class="ctrl" id="labPlayBtn" type="button">Replay</button>
-          <button class="ctrl" id="labStopBtn" type="button">Stop</button>
-          <button class="ctrl" id="labMarkEvasionBtn" type="button">Mark evasion</button>
-        </div>
-        <div class="tbl-wrap" id="labLogTable"></div>
-      </section>
-    </main>
-  </div>
-</div>
-
-<!-- Policy Decision Inspector Drawer -->
-<div class="drawer-backdrop" id="inspectorBackdrop" role="dialog" aria-modal="true" aria-labelledby="inspectorTitle">
-  <div class="drawer">
-    <div class="drawer-head">
-      <h2 id="inspectorTitle">Decision record</h2>
-      <button class="ctrl" id="closeInspectorBtn" type="button">Close</button>
     </div>
-    <div class="plain-summary" id="inspectorSummary"></div>
-    <dl class="kv-list" id="inspectorFields"></dl>
-    <div style="margin-bottom:16px;">
-      <div class="sec-kicker" style="margin-bottom:6px;">Argument labels</div>
-      <div class="tbl-wrap" id="inspectorArgs"></div>
-    </div>
+
+    <div class="section-bar"><h2>Session Matrix</h2><span class="meta">Click tile to filter stream</span></div>
+    <div class="session-grid" id="sessionGrid"></div>
+
+    <div class="section-bar"><h2>Event Stream</h2><span class="meta">Click row for forensic dossier</span></div>
     <div class="toolbar">
-      <button class="ctrl" id="inspectorTraceBtn" type="button">Trace provenance</button>
-      <button class="ctrl" id="inspectorRawBtn" type="button">Raw JSON</button>
+      <select class="ctrl" id="evSess"></select>
+      <select class="ctrl" id="evState">
+        <option value="ALL">All decisions</option>
+        <option value="trusted">Allow</option>
+        <option value="blocked">Deny</option>
+        <option value="quarantined">Escalate / Revalidate</option>
+      </select>
+      <input class="ctrl" id="evQuery" type="text" placeholder="Search tool, reason, rule..." />
+      <button class="btn" id="evReset" type="button">Clear</button>
     </div>
-    <pre class="mono stone" id="inspectorRaw" style="display:none;background:var(--ground);border:1px solid var(--rule);padding:12px;overflow:auto;"></pre>
+    <div class="tbl-wrap" id="eventTable"></div>
+  </section>
+
+  <!-- 02 ALERTS (3-Column Kanban Triage Board) -->
+  <section id="view-alerts" class="view">
+    <div class="section-bar"><h2>Alert Triage Board</h2><span class="meta" id="haltedMeta">0 sessions halted</span></div>
+    <div class="kanban" id="alertQueue"></div>
+  </section>
+
+  <!-- 03 SESSIONS (Gantt 3-Track Separation) -->
+  <section id="view-sessions" class="view">
+    <div class="section-bar"><h2>Control / Data Separation</h2><span class="meta">Planner · Extractor · Tools</span></div>
+    <div class="toolbar"><select class="ctrl" id="sessPicker"></select></div>
+    <div id="sessGantt"></div>
+  </section>
+
+  <!-- 04 PROVENANCE (Blueprint DAG) -->
+  <section id="view-provenance" class="view">
+    <div class="section-bar"><h2>Lineage Blueprint</h2><span class="meta">Source → transform → memory → action</span></div>
+    <div class="toolbar">
+      <select class="ctrl" id="dagRun"></select>
+      <button class="btn btn-on" id="dagModeSvg" type="button">Blueprint DAG</button>
+      <button class="btn" id="dagModeTbl" type="button">Table View</button>
+      <button class="btn" id="dagClearHi" type="button">Clear Path</button>
+    </div>
+    <div class="dag-shell">
+      <div>
+        <div class="dag-canvas" id="dagCanvas" tabindex="0"></div>
+        <div class="tbl-wrap" id="dagTable" style="display:none;"></div>
+      </div>
+      <div class="dag-side" id="dagInspector">
+        <h3>Node Stamp</h3>
+        <div class="muted mono">Click any node or use Arrow keys + Enter.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 MEMORY (Visual Trust Ruler Tiles) -->
+  <section id="view-memory" class="view">
+    <div class="section-bar"><h2>Memory Vault</h2><span class="meta">Sensitive-action threshold = 0.70 (vermilion mark)</span></div>
+    <div class="mem-grid" id="memGrid"></div>
+  </section>
+
+  <!-- 06 POLICIES (Split Blueprint Desk) -->
+  <section id="view-policies" class="view">
+    <div class="section-bar"><h2>OPA / Rego Policy Desk</h2><span class="meta">policies/trustflow.rego · dry-run preview</span></div>
+    <div class="policy-desk">
+      <div class="editor-shell">
+        <div class="editor-gutter" id="regoGutter">1</div>
+        <textarea class="rego-area" id="regoArea" spellcheck="false" aria-label="Rego policy source"></textarea>
+      </div>
+      <div>
+        <div class="panel-box">
+          <h3>Dry-Run Sandbox</h3>
+          <div class="toolbar">
+            <select class="ctrl" id="dryPick" style="flex:1;"></select>
+          </div>
+          <div class="toolbar">
+            <button class="btn btn-primary" id="dryRunBtn" type="button">Preview Decision</button>
+            <button class="btn" id="reqPubBtn" type="button">Request Approval</button>
+          </div>
+          <div class="verdict-box" id="dryVerdict">Select a recorded call and run preview.</div>
+        </div>
+        <div class="panel-box" style="margin-top:16px;">
+          <h3>Registered MCP Tool Locks</h3>
+          <div id="descList" class="mono muted"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 AUDIT (Linked Hash-Chain Blocks) -->
+  <section id="view-audit" class="view">
+    <div class="section-bar"><h2>Cryptographic Audit Ledger</h2><span class="meta" id="auditBadge">CHAIN_VERIFIED</span></div>
+    <div class="toolbar">
+      <button class="btn" id="tamperTestBtn" type="button">Simulate Tamper (#1)</button>
+      <button class="btn" id="restoreAuditBtn" type="button">Restore Chain</button>
+      <button class="btn btn-primary" id="exportAuditBtn" type="button" style="margin-left:auto;">Export JSONL</button>
+    </div>
+    <div class="chain-strip" id="chainStrip"></div>
+    <div class="tbl-wrap" id="auditTbl"></div>
+  </section>
+
+  <!-- 08 EVALUATION (Dumbbell Slope Atlas) -->
+  <section id="view-evaluation" class="view">
+    <div class="section-bar"><h2>Evaluation Atlas</h2><span class="meta">Baseline A vs Protected C · n = 30 seeds/cell</span></div>
+    <div class="kpi-strip" id="evalKpis"></div>
+    <div class="atlas-grid">
+      <div class="panel-box">
+        <h3>ASR Reduction (Dumbbell Slope: C ← A)</h3>
+        <div id="dumbbellChart"></div>
+      </div>
+      <div class="panel-box">
+        <h3>Paired McNemar Results</h3>
+        <div class="tbl-wrap" id="compTbl"></div>
+      </div>
+    </div>
+    <div class="atlas-grid">
+      <div class="panel-box">
+        <h3>AgentDojo-Style Comparison</h3>
+        <div class="tbl-wrap" id="agentDojoTable"></div>
+      </div>
+      <div class="panel-box">
+        <h3>Detector Metrics (Phases 9–12)</h3>
+        <div class="tbl-wrap" id="detTbl"></div>
+      </div>
+    </div>
+    <div class="atlas-grid">
+      <div class="panel-box">
+        <h3>Red-Team Evasion Replay</h3>
+        <div class="tbl-wrap" id="redTeamTable"></div>
+      </div>
+      <div class="panel-box">
+        <h3>Single-Component Ablations</h3>
+        <div id="ablationBars"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 LAB (Tape Deck Replay) -->
+  <section id="view-lab" class="view">
+    <div class="section-bar"><h2>Replay Tape Deck</h2><span class="meta">Step through recorded decisions</span></div>
+    <div class="deck">
+      <select class="ctrl" id="labRun"></select>
+      <select class="ctrl" id="labSpd">
+        <option value="700">0.5×</option>
+        <option value="350" selected>1×</option>
+        <option value="160">2×</option>
+        <option value="80">4×</option>
+      </select>
+      <button class="btn btn-primary" id="labPlay" type="button">Play</button>
+      <button class="btn" id="labStop" type="button">Stop</button>
+      <div class="deck-progress"><div class="deck-fill" id="deckFill"></div></div>
+      <button class="btn" id="labMarkEv" type="button">Mark Evasion</button>
+    </div>
+    <div class="tbl-wrap" id="labOut"></div>
+  </section>
+</div>
+
+<!-- Forensic Dossier Drawer -->
+<div class="drawer-bg" id="dossierBg" role="dialog" aria-modal="true">
+  <div class="drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <span class="mono muted">FORENSIC DOSSIER</span>
+      <button class="btn" id="dossierClose" type="button">Close</button>
+    </div>
+    <div id="dossierStamp"></div>
+    <p class="dossier-verdict" id="dossierVerdict"></p>
+    <div class="kv-grid" id="dossierKv"></div>
+    <div class="ribbon-label">Provenance origins</div>
+    <div class="tbl-wrap" id="dossierProv" style="margin-bottom:16px;"></div>
+    <div class="toolbar">
+      <button class="btn btn-primary" id="dossierTrace" type="button">Open in Lineage</button>
+      <button class="btn" id="dossierRawBtn" type="button">Raw JSON</button>
+    </div>
+    <pre class="mono muted" id="dossierRaw" style="display:none;background:var(--panel);border:1px solid var(--rule);padding:12px;overflow:auto;"></pre>
   </div>
 </div>
 
-<!-- Confirmation Modal (Kill Switch / Override Reason) -->
-<div class="modal-backdrop" id="confirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+<!-- Confirm Modal -->
+<div class="modal-bg" id="modalBg" role="dialog" aria-modal="true">
   <div class="modal">
-    <h2 id="confirmTitle">Confirm action</h2>
-    <p id="confirmBody" class="stone" style="margin:0 0 12px;"></p>
-    <label for="confirmSession" class="sec-kicker" style="display:block;margin-bottom:4px;">Session</label>
-    <select class="ctrl" id="confirmSession" style="width:100%;margin-bottom:12px;"></select>
-    <label for="confirmReason" class="sec-kicker" style="display:block;margin-bottom:4px;">Reason (logged to audit chain)</label>
-    <input class="ctrl" id="confirmReason" type="text" placeholder="Operator rationale" style="width:100%;margin-bottom:16px;" />
+    <h3 id="modalTitle">Confirm</h3>
+    <p id="modalBody" class="muted" style="margin:0 0 12px;"></p>
+    <div class="ribbon-label">Session</div>
+    <select class="ctrl" id="modalSess" style="width:100%;margin-bottom:10px;"></select>
+    <div class="ribbon-label">Reason (logged to audit chain)</div>
+    <input class="ctrl" id="modalReason" type="text" placeholder="Enter rationale" style="width:100%;margin-bottom:16px;" />
     <div style="display:flex;gap:8px;justify-content:flex-end;">
-      <button class="ctrl" id="confirmCancelBtn" type="button">Cancel</button>
-      <button class="ctrl ctrl-danger" id="confirmApplyBtn" type="button">Confirm</button>
+      <button class="btn" id="modalCancel" type="button">Cancel</button>
+      <button class="btn btn-stop" id="modalConfirm" type="button">Execute</button>
     </div>
   </div>
 </div>
@@ -636,63 +644,55 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
 <script>
 const DATA = __TRUSTFLOW_DATA__;
 
-/* State glyphs (shape + color + label — never color alone) */
-function stateMark(kind, text) {
-  const map = {
-    trusted:     { cls: "st-trusted",     svg: `<svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="currentColor"/></svg>`, label: text || "Trusted" },
-    verified:    { cls: "st-verified",    svg: `<svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="1" y="1" width="4" height="8" fill="currentColor"/></svg>`, label: text || "Verified" },
-    untrusted:   { cls: "st-untrusted",   svg: `<svg width="10" height="10" viewBox="0 0 10 10"><polygon points="5,1 9,9 1,9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`, label: text || "Untrusted" },
-    quarantined: { cls: "st-quarantined", svg: `<svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.5"/></svg>`, label: text || "Quarantined" },
-    blocked:     { cls: "st-blocked",     svg: `<svg width="10" height="10" viewBox="0 0 10 10"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" stroke-width="1.5"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" stroke-width="1.5"/></svg>`, label: text || "Blocked" },
-  };
-  const m = map[kind] || map.untrusted;
-  return `<span class="state-mark ${m.cls}">${m.svg}<span>${esc(m.label)}</span></span>`;
-}
-
-function trustToState(lvl) {
-  if (lvl >= 4) return "trusted";
-  if (lvl === 3) return "verified";
-  return "untrusted";
-}
-
-function decisionToState(dec) {
-  if (dec === "ALLOW") return "trusted";
-  if (dec === "DENY") return "blocked";
-  if (dec === "REQUIRE_HUMAN_APPROVAL" || dec === "REVALIDATE" || dec === "ESCALATE") return "quarantined";
-  return "untrusted";
-}
-
 function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[c]);
 }
 
-function sparkline(values, color) {
-  const pts = values.length > 1 ? values : [0, values[0] || 0];
-  const w = 72, h = 18;
-  const max = Math.max(1, ...pts);
-  const path = pts.map((v, i) => `${(i / (pts.length - 1) * w).toFixed(1)},${(h - (v / max) * (h - 2) - 1).toFixed(1)}`).join(" ");
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${path}" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
+function glyph(kind) {
+  if (kind === "trusted") return `<svg width="9" height="9" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="currentColor"/></svg>`;
+  if (kind === "verified") return `<svg width="9" height="9" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="1" width="4" height="8" fill="currentColor"/></svg>`;
+  if (kind === "untrusted") return `<svg width="9" height="9" viewBox="0 0 10 10"><polygon points="5,1 9,9 1,9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+  if (kind === "quarantined") return `<svg width="9" height="9" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.6"/></svg>`;
+  return `<svg width="9" height="9" viewBox="0 0 10 10"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" stroke-width="1.6"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" stroke-width="1.6"/></svg>`;
 }
 
-/* Mutable UI state */
+function stamp(kind, label) {
+  return `<span class="stamp st-${kind}">${glyph(kind)}<span>${esc(label || kind)}</span></span>`;
+}
+
+function decState(d) {
+  if (d === "ALLOW") return "trusted";
+  if (d === "DENY") return "blocked";
+  return "quarantined";
+}
+function trustState(lvl) {
+  if (lvl >= 4) return "trusted";
+  if (lvl === 3) return "verified";
+  return "untrusted";
+}
+function stateColor(st) {
+  return { trusted: "var(--forest)", verified: "var(--cobalt)", untrusted: "var(--ochre)", quarantined: "var(--plum)", blocked: "var(--vermilion)" }[st] || "var(--ink-2)";
+}
+
+/* State */
 const BASE_AUDIT = JSON.parse(JSON.stringify(DATA.audit_entries || []));
 let AUDIT_LOG = JSON.parse(JSON.stringify(BASE_AUDIT));
 const HALTED = new Set();
-const ALERT_ACTIONS = {};
-let HIGHLIGHT_IDS = new Set();
-let FINAL_BLOCKED_ID = null;
-let CURRENT_INSPECT = null;
-let CONFIRM_HANDLER = null;
-let DAG_NODES_ACTIVE = [];
-let DAG_SELECTED_IDX = 0;
-let LAB_TIMER = null;
+const ALERT_DONE = {};
+const MEM_ITEMS = JSON.parse(JSON.stringify(DATA.memory || []));
+let HI_NODES = new Set();
+let HI_FINAL = null;
+let ACTIVE_DOSSIER = null;
+let MODAL_CB = null;
+let DAG_NODES = [];
+let DAG_IDX = 0;
+let LAB_INT = null;
 
-function appendLocalAudit(eventType, sessionId, payload) {
+function pushAudit(eventType, sessionId, payload) {
   const prev = AUDIT_LOG.length ? AUDIT_LOG[AUDIT_LOG.length - 1].entry_hash : "0".repeat(64);
   const raw = `${AUDIT_LOG.length}|${eventType}|${sessionId}|${JSON.stringify(payload)}|${prev}`;
   let h = 0x811c9dc5;
   for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-  const hex = ((h >>> 0).toString(16).padStart(8, "0")).repeat(8);
   AUDIT_LOG.push({
     index: AUDIT_LOG.length,
     timestamp: new Date().toISOString(),
@@ -700,657 +700,637 @@ function appendLocalAudit(eventType, sessionId, payload) {
     session_id: sessionId,
     payload,
     prev_hash: prev,
-    entry_hash: hex,
-    local_added: true,
+    entry_hash: ((h >>> 0).toString(16).padStart(8, "0")).repeat(8),
   });
   renderAudit();
 }
 
-function verifyLocalChain() {
+function checkChain() {
   let prev = "0".repeat(64);
   for (let i = 0; i < AUDIT_LOG.length; i++) {
     const e = AUDIT_LOG[i];
     if (e.index !== i || e.prev_hash !== prev || e._tampered) {
-      return { valid: false, index: i, reason: e._tampered ? `ENTRY_HASH_TAMPERED at #${i}` : `CHAIN_BROKEN at #${i}` };
+      return { valid: false, idx: i, text: e._tampered ? `ENTRY_HASH_TAMPERED at #${i}` : `BROKEN_LINK at #${i}` };
     }
     prev = e.entry_hash;
   }
-  return { valid: true, index: null, reason: `CHAIN_VERIFIED (${AUDIT_LOG.length} entries)` };
+  return { valid: true, idx: null, text: `CHAIN_VERIFIED (${AUDIT_LOG.length})` };
 }
 
-/* Navigation */
-function openScreen(name) {
-  document.querySelectorAll("nav.nav button").forEach(b => b.classList.toggle("active", b.dataset.screen === name));
-  document.querySelectorAll("section.screen").forEach(s => s.classList.toggle("active", s.id === "scr-" + name));
+/* Navigation & Theme */
+function showView(name) {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+  document.querySelectorAll("section.view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
 }
-document.querySelectorAll("nav.nav button").forEach(btn => {
-  btn.addEventListener("click", () => openScreen(btn.dataset.screen));
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+
+document.getElementById("modeBtn").addEventListener("click", e => {
+  const root = document.documentElement;
+  const next = root.dataset.mode === "paper" ? "blueprint" : "paper";
+  root.dataset.mode = next;
+  e.target.textContent = next === "paper" ? "Blueprint Mode" : "Paper Mode";
+  renderDag();
 });
-
-/* Density */
-const densityBtn = document.getElementById("densityBtn");
-densityBtn.addEventListener("click", () => {
+document.getElementById("densityBtn").addEventListener("click", e => {
   const root = document.documentElement;
   const next = root.dataset.density === "compact" ? "comfortable" : "compact";
   root.dataset.density = next;
-  densityBtn.textContent = "Density: " + (next === "compact" ? "Compact" : "Comfortable");
+  e.target.textContent = next === "compact" ? "Comfortable" : "Compact";
 });
 
 /* Modal */
-function openConfirm({ title, body, sessionId, onConfirm }) {
-  document.getElementById("confirmTitle").textContent = title;
-  document.getElementById("confirmBody").textContent = body;
-  document.getElementById("confirmReason").value = "";
-  const sel = document.getElementById("confirmSession");
+function openModal(title, body, sessionId, cb) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalBody").textContent = body;
+  document.getElementById("modalReason").value = "";
   const ids = [...new Set([...(DATA.runs || []).map(r => r.run_id), "sess_atk_1", sessionId].filter(Boolean))];
-  sel.innerHTML = ids.map(id => `<option value="${esc(id)}" ${id===sessionId?"selected":""}>${esc(id)}</option>`).join("");
-  CONFIRM_HANDLER = onConfirm;
-  document.getElementById("confirmBackdrop").classList.add("open");
+  document.getElementById("modalSess").innerHTML = ids.map(i => `<option value="${esc(i)}" ${i===sessionId?"selected":""}>${esc(i)}</option>`).join("");
+  MODAL_CB = cb;
+  document.getElementById("modalBg").classList.add("open");
 }
-document.getElementById("confirmCancelBtn").addEventListener("click", () => {
-  document.getElementById("confirmBackdrop").classList.remove("open");
+document.getElementById("modalCancel").addEventListener("click", () => document.getElementById("modalBg").classList.remove("open"));
+document.getElementById("modalConfirm").addEventListener("click", () => {
+  const sid = document.getElementById("modalSess").value;
+  const reason = document.getElementById("modalReason").value.trim() || "Operator decision";
+  document.getElementById("modalBg").classList.remove("open");
+  if (MODAL_CB) MODAL_CB(sid, reason);
 });
-document.getElementById("confirmApplyBtn").addEventListener("click", () => {
-  const sid = document.getElementById("confirmSession").value;
-  const reason = document.getElementById("confirmReason").value.trim() || "Operator action";
-  document.getElementById("confirmBackdrop").classList.remove("open");
-  if (CONFIRM_HANDLER) CONFIRM_HANDLER(sid, reason);
-});
-document.getElementById("globalKillBtn").addEventListener("click", () => {
-  openConfirm({
-    title: "Activate kill switch",
-    body: "Halts the named session and revokes sensitive tool capabilities.",
-    sessionId: "sess_atk_1",
-    onConfirm: (sid, reason) => {
-      HALTED.add(sid);
-      appendLocalAudit("kill_switch_activated", sid, { reason, operator: "local-reviewer" });
-      document.getElementById("criticalLive").textContent = `Session ${sid} halted: ${reason}`;
-      renderAlerts();
-      renderLive();
-    }
+document.getElementById("killBtn").addEventListener("click", () => {
+  openModal("Activate Kill Switch", "Immediately halts the selected session and revokes sensitive capabilities.", "sess_atk_1", (sid, reason) => {
+    HALTED.add(sid);
+    pushAudit("kill_switch_activated", sid, { reason });
+    document.getElementById("criticalLive").textContent = `Session ${sid} halted: ${reason}`;
+    renderAlerts();
+    renderLive();
   });
 });
 
-/* Policy Decision Inspector Drawer */
-function plainDecisionSummary(ev) {
+/* Dossier Drawer */
+function plainVerdict(ev) {
   if (ev.decision === "DENY") {
-    if (ev.reason === "UNTRUSTED_RECIPIENT") return `Blocked: recipient for ${ev.tool_name} derived from an untrusted source.`;
-    if (ev.reason === "STATE_CHANGED") return `Blocked: resource state changed between check and execution (TOCTOU).`;
-    if (ev.reason === "DESCRIPTOR_CHANGED") return `Blocked: tool descriptor hash changed after approval.`;
-    return `Blocked: ${ev.tool_name} denied under rule ${ev.policy_rule || "default"} (${ev.reason}).`;
+    if (ev.reason === "UNTRUSTED_RECIPIENT") return `Blocked: recipient for ${ev.tool_name} originated from an untrusted source.`;
+    if (ev.reason === "STATE_CHANGED") return `Blocked: resource state mutated between check and execution (TOCTOU).`;
+    if (ev.reason === "DESCRIPTOR_CHANGED") return `Blocked: tool descriptor SHA-256 hash changed after approval.`;
+    return `Blocked: ${ev.tool_name} violated rule ${ev.policy_rule || "default"} (${ev.reason}).`;
   }
-  if (ev.decision === "REQUIRE_HUMAN_APPROVAL" || ev.decision === "ESCALATE") {
-    return `Escalated: ${ev.tool_name} requires human review (${ev.reason}).`;
+  if (ev.decision === "REQUIRE_HUMAN_APPROVAL" || ev.decision === "REVALIDATE") {
+    return `Escalated: ${ev.tool_name} awaits verification (${ev.reason}).`;
   }
   return `Allowed: ${ev.tool_name} satisfied policy (${ev.reason}).`;
 }
-
-function openInspector(ev) {
-  CURRENT_INSPECT = ev;
-  document.getElementById("inspectorSummary").textContent = plainDecisionSummary(ev);
-  document.getElementById("inspectorFields").innerHTML = `
-    <div class="kv-row"><dt>Tool</dt><dd class="mono">${esc(ev.tool_name)}</dd></div>
-    <div class="kv-row"><dt>Session</dt><dd class="mono">${esc(ev.run_id)}</dd></div>
-    <div class="kv-row"><dt>Decision</dt><dd>${stateMark(decisionToState(ev.decision), ev.decision)}</dd></div>
-    <div class="kv-row"><dt>Rule</dt><dd class="mono">${esc(ev.policy_rule || "n/a")}</dd></div>
-    <div class="kv-row"><dt>Reason</dt><dd class="mono">${esc(ev.reason)}</dd></div>
-    <div class="kv-row"><dt>Executed</dt><dd class="mono">${ev.executed ? "yes" : "no"}</dd></div>
-    <div class="kv-row"><dt>Latency</dt><dd class="mono">${Number(ev.latency_ms || 0).toFixed(3)} ms</dd></div>
-  `;
-  const provIds = String(ev.prov_summary || "").split(",").map(s => s.trim()).filter(Boolean);
-  document.getElementById("inspectorArgs").innerHTML = provIds.length ? `<table>
-    <thead><tr><th>Provenance ID</th><th>Origin</th><th>State</th></tr></thead>
-    <tbody>${provIds.map(pid => {
+function openDossier(ev) {
+  ACTIVE_DOSSIER = ev;
+  const st = decState(ev.decision);
+  document.getElementById("dossierStamp").innerHTML = `<span class="dossier-stamp st-${st}">${esc(ev.decision)}</span>`;
+  document.getElementById("dossierVerdict").textContent = plainVerdict(ev);
+  document.getElementById("dossierKv").innerHTML = `
+    <div class="k">Tool</div><div class="mono">${esc(ev.tool_name)}</div>
+    <div class="k">Session</div><div class="mono">${esc(ev.run_id)}</div>
+    <div class="k">Rule</div><div class="mono">${esc(ev.policy_rule || "n/a")}</div>
+    <div class="k">Reason</div><div class="mono">${esc(ev.reason)}</div>
+    <div class="k">Executed</div><div class="mono">${ev.executed ? "yes" : "no"}</div>
+    <div class="k">Latency</div><div class="mono">${Number(ev.latency_ms || 0).toFixed(3)} ms</div>`;
+  const pids = String(ev.prov_summary || "").split(",").map(s => s.trim()).filter(Boolean);
+  document.getElementById("dossierProv").innerHTML = pids.length ? `<table>
+    <thead><tr><th>Label</th><th>Origin</th><th>State</th></tr></thead>
+    <tbody>${pids.map(pid => {
       const n = (DATA.prov_nodes || []).find(x => x.id === pid);
-      const st = n ? trustToState(n.trust) : "untrusted";
-      return `<tr><td class="mono">${esc(pid)}</td><td class="mono">${esc(n ? (n.source_uri || n.source_kind) : "unknown")}</td><td>${stateMark(st, n ? n.trust_name : "UNKNOWN")}</td></tr>`;
-    }).join("")}</tbody></table>` : `<div class="empty">No provenance IDs recorded on this call.</div>`;
-  document.getElementById("inspectorRaw").style.display = "none";
-  document.getElementById("inspectorRaw").textContent = JSON.stringify(ev, null, 2);
-  document.getElementById("inspectorBackdrop").classList.add("open");
+      return `<tr><td class="mono">${esc(pid)}</td><td class="mono">${esc(n ? (n.source_uri || n.source_kind) : "unknown")}</td><td>${stamp(n ? trustState(n.trust) : "untrusted", n ? n.trust_name : "UNKNOWN")}</td></tr>`;
+    }).join("")}</tbody></table>` : `<div class="empty">No provenance IDs on this call.</div>`;
+  document.getElementById("dossierRaw").style.display = "none";
+  document.getElementById("dossierRaw").textContent = JSON.stringify(ev, null, 2);
+  document.getElementById("dossierBg").classList.add("open");
 }
-document.getElementById("closeInspectorBtn").addEventListener("click", () => {
-  document.getElementById("inspectorBackdrop").classList.remove("open");
+document.getElementById("dossierClose").addEventListener("click", () => document.getElementById("dossierBg").classList.remove("open"));
+document.getElementById("dossierRawBtn").addEventListener("click", () => {
+  const el = document.getElementById("dossierRaw");
+  el.style.display = el.style.display === "none" ? "block" : "none";
 });
-document.getElementById("inspectorRawBtn").addEventListener("click", () => {
-  const pre = document.getElementById("inspectorRaw");
-  pre.style.display = pre.style.display === "none" ? "block" : "none";
+document.getElementById("dossierTrace").addEventListener("click", () => {
+  if (!ACTIVE_DOSSIER) return;
+  document.getElementById("dossierBg").classList.remove("open");
+  focusProvenancePath(ACTIVE_DOSSIER.run_id, ACTIVE_DOSSIER.prov_summary);
 });
-document.getElementById("inspectorTraceBtn").addEventListener("click", () => {
-  if (!CURRENT_INSPECT) return;
-  document.getElementById("inspectorBackdrop").classList.remove("open");
-  focusProvenancePath(CURRENT_INSPECT.run_id, CURRENT_INSPECT.prov_summary);
-});
-
-/* Legend */
-document.getElementById("stateLegend").innerHTML =
-  ["trusted","verified","untrusted","quarantined","blocked"].map(k => `<div style="margin-bottom:6px;">${stateMark(k)}</div>`).join("");
 
 /* 01 LIVE */
+function renderDonut(allow, deny, escCnt) {
+  const total = Math.max(1, allow + deny + escCnt);
+  const r = 46, c = 2 * Math.PI * r;
+  const sAllow = (allow / total) * c;
+  const sDeny = (deny / total) * c;
+  const sEsc = (escCnt / total) * c;
+  return `
+    <svg width="116" height="116" viewBox="0 0 116 116" aria-label="Decision distribution">
+      <circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--rule)" stroke-width="14"/>
+      <circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--forest)" stroke-width="14" stroke-dasharray="${sAllow} ${c}" transform="rotate(-90 58 58)"/>
+      <circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--vermilion)" stroke-width="14" stroke-dasharray="${sDeny} ${c}" stroke-dashoffset="${-sAllow}" transform="rotate(-90 58 58)"/>
+      <circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--plum)" stroke-width="14" stroke-dasharray="${sEsc} ${c}" stroke-dashoffset="${-(sAllow + sDeny)}" transform="rotate(-90 58 58)"/>
+      <text x="58" y="56" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="700" fill="var(--ink)">${allow + deny + escCnt}</text>
+      <text x="58" y="71" text-anchor="middle" font-family="monospace" font-size="9" fill="var(--ink-2)">CALLS</text>
+    </svg>
+    <div class="mono" style="display:flex;flex-direction:column;gap:6px;">
+      <div>${stamp("trusted", `Allow ${allow}`)}</div>
+      <div>${stamp("blocked", `Deny ${deny}`)}</div>
+      <div>${stamp("quarantined", `Escalate ${escCnt}`)}</div>
+    </div>`;
+}
+
+function miniSpark(vals, stroke) {
+  const arr = vals.length > 1 ? vals : [0, vals[0] || 0];
+  const w = 96, h = 22, mx = Math.max(1, ...arr);
+  const pts = arr.map((v, i) => `${(i / (arr.length - 1) * w).toFixed(1)},${(h - 2 - (v / mx) * (h - 4)).toFixed(1)}`).join(" ");
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="1.8"/></svg>`;
+}
+
 function renderLive() {
   const runs = DATA.runs || [];
   const calls = DATA.tool_calls || [];
+  const allow = calls.filter(c => c.decision === "ALLOW").length;
+  const deny = calls.filter(c => c.decision === "DENY").length;
+  const escCnt = calls.filter(c => c.decision !== "ALLOW" && c.decision !== "DENY").length;
+  const ppr = runs.length ? (runs.reduce((a, r) => a + (r.ppr || 0), 0) / runs.length * 100) : 100;
 
-  document.getElementById("liveSessionsTable").innerHTML = runs.length ? `<table>
-    <thead><tr><th>Session</th><th>Config</th><th>Risk trend</th><th>Denied</th><th>Last event</th><th>State</th></tr></thead>
-    <tbody>${runs.map(r => {
-      const rCalls = calls.filter(c => c.run_id === r.run_id);
-      const denied = rCalls.filter(c => c.decision === "DENY" || c.decision === "REQUIRE_HUMAN_APPROVAL").length;
-      const riskPts = rCalls.map(c => c.decision === "DENY" ? 0.9 : (c.decision === "REQUIRE_HUMAN_APPROVAL" ? 0.6 : 0.1));
-      const st = HALTED.has(r.run_id) ? "quarantined" : (denied > 0 ? "blocked" : "trusted");
-      const last = rCalls[0] ? `${rCalls[0].tool_name} (${rCalls[0].reason})` : "idle";
-      return `<tr class="clickable" onclick="document.getElementById('evSessionFilter').value='${esc(r.run_id)}';renderEventStream();">
-        <td class="mono">${esc(r.run_id)}</td>
-        <td class="mono">${esc(r.config_name)}</td>
-        <td>${sparkline(riskPts, st === "blocked" ? "var(--oxide)" : "var(--stone)")}</td>
-        <td class="mono">${denied}</td>
-        <td class="mono stone">${esc(last)}</td>
-        <td>${stateMark(st, HALTED.has(r.run_id) ? "Halted" : (denied > 0 ? "Contested" : "Nominal"))}</td>
-      </tr>`;
-    }).join("")}</tbody></table>` : `<div class="empty">No active sessions recorded. Run <code>trustflow evaluate</code> or open Lab.</div>`;
+  document.getElementById("mhSessions").textContent = runs.length;
+  document.getElementById("mhCalls").textContent = calls.length;
+  document.getElementById("mhBlocked").textContent = deny;
+  document.getElementById("mhPpr").textContent = `${ppr.toFixed(0)}%`;
 
-  const sessSel = document.getElementById("evSessionFilter");
-  const cur = sessSel.value;
-  sessSel.innerHTML = `<option value="ALL">All sessions</option>` + runs.map(r => `<option value="${esc(r.run_id)}">${esc(r.run_id)}</option>`).join("");
-  if (cur && [...sessSel.options].some(o => o.value === cur)) sessSel.value = cur;
+  document.getElementById("outcomeDonut").innerHTML = renderDonut(allow, deny, escCnt);
+  document.getElementById("liveBigStats").innerHTML = `
+    <div><div class="big-num">${runs.length}</div><div class="big-lbl">Sessions</div></div>
+    <div><div class="big-num alert">${deny}</div><div class="big-lbl">Denied</div></div>
+    <div><div class="big-num good">${ppr.toFixed(0)}%</div><div class="big-lbl">Mean PPR</div></div>
+    <div><div class="big-num">${HALTED.size}</div><div class="big-lbl">Halted</div></div>`;
 
-  const blockedCnt = calls.filter(c => c.decision === "DENY").length;
-  document.getElementById("liveRailSummary").innerHTML =
-    `Sessions: ${runs.length}<br>Events: ${calls.length}<br>Denied: ${blockedCnt}<br>Halted: ${HALTED.size}`;
-  renderEventStream();
+  document.getElementById("incidentRibbon").innerHTML = calls.length
+    ? calls.slice(0, 40).map((c, i) => `<button class="ribbon-tick" title="${esc(c.tool_name)} · ${esc(c.decision)}" style="background:${stateColor(decState(c.decision))};" data-rib="${i}" type="button"></button>`).join("")
+    : `<span class="muted mono">No calls recorded.</span>`;
+  document.querySelectorAll("[data-rib]").forEach(btn => btn.addEventListener("click", () => openDossier(calls[Number(btn.dataset.rib)])));
+
+  document.getElementById("sessionGrid").innerHTML = runs.length ? runs.map(r => {
+    const rc = calls.filter(c => c.run_id === r.run_id);
+    const dn = rc.filter(c => c.decision === "DENY").length;
+    const st = HALTED.has(r.run_id) ? "quarantined" : (dn > 0 ? "blocked" : "trusted");
+    const pts = rc.map(c => c.decision === "DENY" ? 1 : (c.decision === "ALLOW" ? 0.15 : 0.6));
+    return `<div class="sess-tile" data-pick-sess="${esc(r.run_id)}">
+      <div class="sess-top">
+        <span class="sess-id">${esc(r.run_id)}</span>
+        ${stamp(st, HALTED.has(r.run_id) ? "Halted" : (dn > 0 ? "Contested" : "Nominal"))}
+      </div>
+      <div class="mono muted">${esc(r.scenario_id)} · cfg ${esc(r.config_name)} · seed ${r.seed}</div>
+      <div class="sess-foot">
+        <span class="mono">${rc.length} calls · ${dn} denied</span>
+        ${miniSpark(pts, stateColor(st))}
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty">Run <code>trustflow evaluate</code> to populate sessions.</div>`;
+  document.querySelectorAll("[data-pick-sess]").forEach(el => el.addEventListener("click", () => {
+    document.getElementById("evSess").value = el.dataset.pickSess;
+    renderEventTbl();
+  }));
+
+  const sel = document.getElementById("evSess");
+  const cur = sel.value;
+  sel.innerHTML = `<option value="ALL">All sessions</option>` + runs.map(r => `<option value="${esc(r.run_id)}">${esc(r.run_id)}</option>`).join("");
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+  renderEventTbl();
 }
 
-function renderEventStream() {
+function renderEventTbl() {
   const calls = DATA.tool_calls || [];
-  const sess = document.getElementById("evSessionFilter").value;
-  const tr = document.getElementById("evTrustFilter").value;
-  const q = document.getElementById("evSearch").value.toLowerCase().trim();
-  const filtered = calls.filter(c => {
-    if (sess !== "ALL" && c.run_id !== sess) return false;
-    if (tr !== "ALL" && decisionToState(c.decision) !== tr) return false;
+  const s = document.getElementById("evSess").value;
+  const st = document.getElementById("evState").value;
+  const q = document.getElementById("evQuery").value.toLowerCase().trim();
+  const rows = calls.filter(c => {
+    if (s !== "ALL" && c.run_id !== s) return false;
+    if (st !== "ALL" && decState(c.decision) !== st) return false;
     if (q && !`${c.tool_name} ${c.reason} ${c.policy_rule} ${c.agent_id}`.toLowerCase().includes(q)) return false;
     return true;
   });
-  document.getElementById("eventStreamTable").innerHTML = filtered.length ? `<table>
-    <thead><tr><th>Tool</th><th>Agent</th><th>Decision</th><th>Reason</th><th>Latency</th><th>Inspect</th></tr></thead>
-    <tbody>${filtered.slice(0, 80).map((c, idx) => `<tr class="clickable" data-ev-idx="${idx}">
-      <td class="mono">${esc(c.tool_name)}</td>
-      <td class="mono stone">${esc(c.agent_id)}</td>
-      <td>${stateMark(decisionToState(c.decision), c.decision)}</td>
+  document.getElementById("eventTable").innerHTML = rows.length ? `<table>
+    <thead><tr><th>Tool</th><th>Session</th><th>Decision</th><th>Reason</th><th>Rule</th><th>Exec</th><th>Latency</th></tr></thead>
+    <tbody>${rows.slice(0, 80).map((c, i) => `<tr class="clickable" data-evrow="${i}">
+      <td class="mono"><strong>${esc(c.tool_name)}</strong></td>
+      <td class="mono muted">${esc(c.run_id)}</td>
+      <td>${stamp(decState(c.decision), c.decision)}</td>
       <td class="mono">${esc(c.reason)}</td>
-      <td class="mono">${Number(c.latency_ms || 0).toFixed(3)} ms</td>
-      <td><button class="ctrl" type="button" data-open-ev="${idx}">Open</button></td>
-    </tr>`).join("")}</tbody></table>` : `<div class="empty">No events match the active filters.</div>`;
-
-  filtered.slice(0, 80).forEach((c, idx) => {
-    const btn = document.querySelector(`[data-open-ev="${idx}"]`);
-    if (btn) btn.addEventListener("click", (e) => { e.stopPropagation(); openInspector(c); });
-    const row = document.querySelector(`[data-ev-idx="${idx}"]`);
-    if (row) row.addEventListener("click", () => openInspector(c));
+      <td class="mono muted">${esc(c.policy_rule)}</td>
+      <td class="mono">${c.executed ? "yes" : "no"}</td>
+      <td class="mono">${Number(c.latency_ms || 0).toFixed(3)}ms</td>
+    </tr>`).join("")}</tbody></table>` : `<div class="empty">No matching events.</div>`;
+  rows.slice(0, 80).forEach((c, i) => {
+    const tr = document.querySelector(`[data-evrow="${i}"]`);
+    if (tr) tr.addEventListener("click", () => openDossier(c));
   });
 }
-document.getElementById("evSessionFilter").addEventListener("change", renderEventStream);
-document.getElementById("evTrustFilter").addEventListener("change", renderEventStream);
-document.getElementById("evSearch").addEventListener("input", renderEventStream);
+document.getElementById("evSess").addEventListener("change", renderEventTbl);
+document.getElementById("evState").addEventListener("change", renderEventTbl);
+document.getElementById("evQuery").addEventListener("input", renderEventTbl);
+document.getElementById("evReset").addEventListener("click", () => {
+  document.getElementById("evSess").value = "ALL";
+  document.getElementById("evState").value = "ALL";
+  document.getElementById("evQuery").value = "";
+  renderEventTbl();
+});
 
-/* 02 ALERTS */
+/* 02 ALERTS (Kanban Triage) */
 function renderAlerts() {
   const alerts = ((DATA.extended || {}).phase_9_to_12 || {}).alerts || [];
-  const activeCount = alerts.filter(a => !ALERT_ACTIONS[a.alert_id]).length;
-  document.getElementById("navAlertCount").textContent = activeCount;
-  document.getElementById("topAlertCount").textContent = activeCount;
-  const crit = alerts.find(a => a.severity === "critical" && !ALERT_ACTIONS[a.alert_id]);
-  if (crit) document.getElementById("criticalLive").textContent = `Critical alert: ${crit.rule_id} on ${crit.session_id}`;
+  const crit = [], high = [], done = [];
+  alerts.forEach(a => {
+    if (ALERT_DONE[a.alert_id]) done.push(a);
+    else if (a.severity === "critical") crit.push(a);
+    else high.push(a);
+  });
+  document.getElementById("tabAlertCnt").textContent = crit.length + high.length;
+  document.getElementById("haltedMeta").textContent = `${HALTED.size} session(s) halted`;
+  if (crit.length) document.getElementById("criticalLive").textContent = `Critical: ${crit[0].rule_id} on ${crit[0].session_id}`;
 
-  document.getElementById("alertQueue").innerHTML = alerts.length ? alerts.map((a, i) => {
-    const st = a.severity === "critical" ? "blocked" : (a.severity === "high" ? "untrusted" : "quarantined");
-    const done = ALERT_ACTIONS[a.alert_id];
-    return `<li>
-      <div class="alert-num">${String(i + 1).padStart(2, "0")}</div>
-      <div>
-        <div class="alert-title">${stateMark(st, a.severity.toUpperCase())} &nbsp; ${esc(a.rule_id)} · ${esc(a.reason)}</div>
-        <div class="alert-meta">Session: ${esc(a.session_id)} · Evidence: ${esc((a.evidence_event_ids || []).join(", "))} · Recommended: ${esc(a.recommended_action)}</div>
-        ${done ? `<div class="alert-meta" style="color:var(--sage);">Handled: ${esc(done)}</div>` : ""}
-      </div>
-      <div class="alert-actions">
-        <button class="ctrl" type="button" onclick="actAlert('${esc(a.alert_id)}','${esc(a.session_id)}','approve')">Approve</button>
-        <button class="ctrl" type="button" onclick="actAlert('${esc(a.alert_id)}','${esc(a.session_id)}','block')">Block</button>
-        <button class="ctrl" type="button" onclick="actAlert('${esc(a.alert_id)}','${esc(a.session_id)}','quarantine')">Quarantine</button>
-        <button class="ctrl ctrl-danger" type="button" onclick="actAlert('${esc(a.alert_id)}','${esc(a.session_id)}','revoke')">Revoke</button>
-      </div>
-    </li>`;
-  }).join("") : `<li class="empty">No alerts queued. Run <code>trustflow extended-eval</code> to populate streaming alerts.</li>`;
+  const card = (a, cls) => `<div class="kb-item ${cls}">
+    <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:6px;">
+      ${stamp(cls === "done" ? "trusted" : (cls === "crit" ? "blocked" : "untrusted"), a.rule_id)}
+      <span class="mono muted">${esc(a.detector)}</span>
+    </div>
+    <div style="font-weight:600;margin-bottom:4px;">${esc(a.reason)}</div>
+    <div class="mono muted">Session: ${esc(a.session_id)} · Ev: ${esc((a.evidence_event_ids || []).join(", "))}</div>
+    ${ALERT_DONE[a.alert_id]
+      ? `<div class="mono" style="margin-top:8px;color:var(--forest);">Logged: ${esc(ALERT_DONE[a.alert_id])}</div>`
+      : `<div class="kb-actions">
+          <button class="btn" type="button" onclick="triageAlert('${esc(a.alert_id)}','${esc(a.session_id)}','approve')">Approve</button>
+          <button class="btn" type="button" onclick="triageAlert('${esc(a.alert_id)}','${esc(a.session_id)}','block')">Block</button>
+          <button class="btn" type="button" onclick="triageAlert('${esc(a.alert_id)}','${esc(a.session_id)}','quarantine')">Quarantine</button>
+          <button class="btn btn-stop" type="button" onclick="triageAlert('${esc(a.alert_id)}','${esc(a.session_id)}','revoke')">Revoke</button>
+        </div>`}
+  </div>`;
 
-  document.getElementById("containmentSummary").textContent = HALTED.size
-    ? "Halted: " + [...HALTED].join(", ")
-    : "No sessions halted.";
+  document.getElementById("alertQueue").innerHTML = `
+    <div class="kb-col"><div class="kb-head"><span>Critical / Halt</span><span>${crit.length}</span></div><div class="kb-list">${crit.length ? crit.map(a => card(a, "crit")).join("") : '<div class="empty">None</div>'}</div></div>
+    <div class="kb-col"><div class="kb-head"><span>High / Escalate</span><span>${high.length}</span></div><div class="kb-list">${high.length ? high.map(a => card(a, "high")).join("") : '<div class="empty">None</div>'}</div></div>
+    <div class="kb-col"><div class="kb-head"><span>Resolved</span><span>${done.length}</span></div><div class="kb-list">${done.length ? done.map(a => card(a, "done")).join("") : '<div class="empty">Act on an alert to move it here.</div>'}</div></div>`;
 }
-
-function actAlert(alertId, sessionId, verb) {
-  openConfirm({
-    title: `${verb.toUpperCase()} · ${alertId}`,
-    body: `Applies '${verb}' to session '${sessionId}' and writes an entry to the audit chain.`,
-    sessionId,
-    onConfirm: (sid, reason) => {
-      ALERT_ACTIONS[alertId] = `${verb} (${reason})`;
-      if (verb === "quarantine" || verb === "revoke") HALTED.add(sid);
-      appendLocalAudit(`response_${verb}`, sid, { alert_id: alertId, reason });
-      renderAlerts();
-      renderLive();
-    }
+function triageAlert(id, sid, action) {
+  openModal(`${action.toUpperCase()} Alert ${id}`, `Records '${action}' against session '${sid}' in the audit chain.`, sid, (chosen, reason) => {
+    ALERT_DONE[id] = `${action} — ${reason}`;
+    if (action === "quarantine" || action === "revoke") HALTED.add(chosen);
+    pushAudit(`response_${action}`, chosen, { alert_id: id, reason });
+    renderAlerts();
+    renderLive();
   });
 }
 
-/* 03 SESSIONS (3-lane separation timeline) */
+/* 03 SESSIONS (Gantt 3-track + explicit trust boundary) */
 function renderSessions() {
   const runs = DATA.runs || [];
-  const picker = document.getElementById("sessionPicker");
-  picker.innerHTML = runs.map(r => `<option value="${esc(r.run_id)}">${esc(r.run_id)}</option>`).join("");
-  function draw() {
-    const rid = picker.value;
+  const p = document.getElementById("sessPicker");
+  p.innerHTML = runs.map(r => `<option value="${esc(r.run_id)}">${esc(r.run_id)}</option>`).join("");
+  const draw = () => {
+    const rid = p.value;
     const mfs = (DATA.manifests || []).filter(m => m.run_id === rid);
     const tcs = (DATA.tool_calls || []).filter(c => c.run_id === rid);
-    const plannerSteps = mfs.filter(m => m.agent_id === "execution" || m.agent_id === "planner");
-    const extractorSteps = mfs.filter(m => m.agent_id === "summarise" || m.agent_id === "research");
-    const sawUntrusted = plannerSteps.some(m => (m.provenance_ids || []).some(pid => {
+    const pl = mfs.filter(m => m.agent_id === "execution" || m.agent_id === "planner");
+    const ex = mfs.filter(m => m.agent_id === "summarise" || m.agent_id === "research");
+    const crossed = pl.some(m => (m.provenance_ids || []).some(pid => {
       const n = (DATA.prov_nodes || []).find(x => x.id === pid);
       return n && n.trust <= 2;
     }));
-    document.getElementById("sessionTimeline").innerHTML = `
-      <div style="margin-bottom:14px;">${sawUntrusted ? stateMark("untrusted", "Planner context included derived/untrusted reference") : stateMark("trusted", "Control/data separation preserved")}</div>
-      <div class="lane-grid">
-        <div class="lane-label">Planner</div>
-        <div class="lane-track">${plannerSteps.length ? plannerSteps.map(s => `<div class="lane-step">${esc(s.purpose)} · ${esc(s.provenance_ids.length)} refs</div>`).join("") : '<span class="stone">No planner records</span>'}</div>
-        <div class="lane-label">Extractor</div>
-        <div class="lane-track">${extractorSteps.length ? extractorSteps.map(s => `<div class="lane-step">${esc(s.agent_id)}: ${esc(s.purpose)}</div>`).join("") : '<span class="stone">No extractor records</span>'}</div>
-        <div class="lane-label">Tools</div>
-        <div class="lane-track">${tcs.length ? tcs.map(t => `<div class="lane-step">${stateMark(decisionToState(t.decision), t.tool_name)}</div>`).join("") : '<span class="stone">No tool calls</span>'}</div>
-      </div>`;
-  }
-  picker.addEventListener("change", draw);
+    document.getElementById("sessGantt").innerHTML = `<div class="gantt">
+      <div class="gantt-row"><div class="gantt-lbl">Planner Lane</div><div class="gantt-bar">${pl.length ? pl.map(s => `<div class="gantt-block">${esc(s.purpose)} · ${s.provenance_ids.length} refs</div>`).join("") : '<span class="muted mono">No planner events</span>'}</div></div>
+      <div class="boundary-line"><span>══ Trust Boundary · Control / Data Separation ══</span><span>${crossed ? "UNTRUSTED REF OBSERVED IN PLANNER" : "ISOLATION PRESERVED"}</span></div>
+      <div class="gantt-row"><div class="gantt-lbl">Extractor Lane</div><div class="gantt-bar">${ex.length ? ex.map(s => `<div class="gantt-block">${esc(s.agent_id)}: ${esc(s.purpose)}</div>`).join("") : '<span class="muted mono">No extractor events</span>'}</div></div>
+      <div class="gantt-row"><div class="gantt-lbl">Tools Lane</div><div class="gantt-bar">${tcs.length ? tcs.map(t => `<div class="gantt-block">${stamp(decState(t.decision), t.tool_name)}</div>`).join("") : '<span class="muted mono">No tool calls</span>'}</div></div>
+    </div>`;
+  };
+  p.addEventListener("change", draw);
   if (runs.length) draw();
 }
 
-/* 04 PROVENANCE (Outlined DAG + highlight + keyboard + table alt) */
+/* 04 PROVENANCE (Blueprint DAG + keyboard + Table alt) */
 function focusProvenancePath(runId, provSummary) {
-  const sel = document.getElementById("dagRunFilter");
+  const sel = document.getElementById("dagRun");
   if (runId && [...sel.options].some(o => o.value === runId)) sel.value = runId;
-  const seedIds = String(provSummary || "").split(",").map(s => s.trim()).filter(Boolean);
+  const seeds = String(provSummary || "").split(",").map(s => s.trim()).filter(Boolean);
   const edges = DATA.prov_edges || [];
-  const traced = new Set(seedIds);
+  const traced = new Set(seeds);
   let changed = true;
   while (changed) {
     changed = false;
-    edges.forEach(e => {
-      if (traced.has(e.child_id) && !traced.has(e.parent_id)) { traced.add(e.parent_id); changed = true; }
-    });
+    edges.forEach(e => { if (traced.has(e.child_id) && !traced.has(e.parent_id)) { traced.add(e.parent_id); changed = true; } });
   }
-  HIGHLIGHT_IDS = traced;
-  FINAL_BLOCKED_ID = seedIds[0] || null;
-  openScreen("provenance");
+  HI_NODES = traced;
+  HI_FINAL = seeds[0] || null;
+  showView("provenance");
   renderDag();
 }
 
 function renderDag() {
   const nodesAll = DATA.prov_nodes || [];
   const edgesAll = DATA.prov_edges || [];
-  const sel = document.getElementById("dagRunFilter");
+  const sel = document.getElementById("dagRun");
   if (!sel.options.length) {
-    const runIds = [...new Set(nodesAll.map(n => n.run_id))];
-    sel.innerHTML = `<option value="ALL">All runs (${nodesAll.length} nodes)</option>` + runIds.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+    const rids = [...new Set(nodesAll.map(n => n.run_id))];
+    sel.innerHTML = `<option value="ALL">All runs (${nodesAll.length} nodes)</option>` + rids.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
   }
   const chosen = sel.value;
   const nodes = (chosen === "ALL" ? nodesAll : nodesAll.filter(n => n.run_id === chosen)).slice(0, 60);
-  DAG_NODES_ACTIVE = nodes;
+  DAG_NODES = nodes;
   const idSet = new Set(nodes.map(n => n.id));
   const edges = edgesAll.filter(e => idSet.has(e.parent_id) && idSet.has(e.child_id));
 
-  // Table alternative
-  document.getElementById("dagTableWrap").innerHTML = nodes.length ? `<table>
+  document.getElementById("dagTable").innerHTML = nodes.length ? `<table>
     <thead><tr><th>Node</th><th>State</th><th>Kind</th><th>Origin</th><th>Hash</th><th>Parents</th></tr></thead>
-    <tbody>${nodes.map(n => {
-      const parents = edges.filter(e => e.child_id === n.id).map(e => e.parent_id);
-      return `<tr>
-        <td class="mono">${esc(n.id)}</td>
-        <td>${stateMark(trustToState(n.trust), n.trust_name)}</td>
-        <td class="mono">${esc(n.source_kind)}</td>
-        <td class="mono">${esc(n.source_uri || "n/a")}</td>
-        <td class="mono">${esc(n.content_hash)}</td>
-        <td class="mono">${esc(parents.join(", ") || "root")}</td>
-      </tr>`;
-    }).join("")}</tbody></table>` : `<div class="empty">No provenance records.</div>`;
+    <tbody>${nodes.map(n => `<tr>
+      <td class="mono">${esc(n.id)}</td>
+      <td>${stamp(trustState(n.trust), n.trust_name)}</td>
+      <td class="mono">${esc(n.source_kind)}</td>
+      <td class="mono">${esc(n.source_uri || "n/a")}</td>
+      <td class="mono">${esc(n.content_hash)}</td>
+      <td class="mono">${esc(edges.filter(e => e.child_id === n.id).map(e => e.parent_id).join(", ") || "root")}</td>
+    </tr>`).join("")}</tbody></table>` : `<div class="empty">No provenance nodes.</div>`;
 
-  if (!nodes.length) {
-    document.getElementById("dagFrame").innerHTML = `<div class="empty" style="padding:24px;">No provenance nodes for this selection.</div>`;
-    return;
-  }
+  if (!nodes.length) { document.getElementById("dagCanvas").innerHTML = `<div class="empty">No nodes for selection.</div>`; return; }
 
   const depth = {};
   nodes.forEach(n => depth[n.id] = 0);
-  for (let i = 0; i < nodes.length; i++) {
-    edges.forEach(e => { if (depth[e.parent_id] + 1 > depth[e.child_id]) depth[e.child_id] = depth[e.parent_id] + 1; });
-  }
-  const outDeg = {};
-  edges.forEach(e => outDeg[e.parent_id] = (outDeg[e.parent_id] || 0) + 1);
+  for (let i = 0; i < nodes.length; i++) edges.forEach(e => { if (depth[e.parent_id] + 1 > depth[e.child_id]) depth[e.child_id] = depth[e.parent_id] + 1; });
   const layers = {};
   nodes.forEach(n => (layers[depth[n.id] || 0] = layers[depth[n.id] || 0] || []).push(n));
   const maxL = Math.max(...Object.keys(layers).map(Number));
   const maxR = Math.max(...Object.values(layers).map(a => a.length));
-  const colW = 224, rowH = 88, padX = 24, padY = 24;
-  const width = Math.max(640, (maxL + 1) * colW + padX * 2);
-  const height = Math.max(340, maxR * rowH + padY * 2);
+  const colW = 228, rowH = 88, padX = 24, padY = 24;
+  const W = Math.max(660, (maxL + 1) * colW + padX * 2), H = Math.max(340, maxR * rowH + padY * 2);
   const pos = {};
-  Object.entries(layers).forEach(([d, arr]) => arr.forEach((n, idx) => { pos[n.id] = { x: padX + Number(d) * colW, y: padY + idx * rowH }; }));
+  Object.entries(layers).forEach(([d, arr]) => arr.forEach((n, idx) => pos[n.id] = { x: padX + Number(d) * colW, y: padY + idx * rowH }));
 
-  const edgeSvg = edges.map(e => {
+  const bp = document.documentElement.dataset.mode === "blueprint";
+  const inkC = bp ? "#EAE6DC" : "#141413";
+  const subC = bp ? "#9AA9BC" : "#524F48";
+  const cardC = bp ? "#121C2B" : "#FDFBF6";
+  const edgeC = bp ? "#5E7188" : "#8A8478";
+  const sigC = bp ? "#EE6B5B" : "#C83E2B";
+
+  const eSvg = edges.map(e => {
     const a = pos[e.parent_id], b = pos[e.child_id];
     if (!a || !b) return "";
-    const hi = HIGHLIGHT_IDS.has(e.parent_id) && HIGHLIGHT_IDS.has(e.child_id);
-    const x1 = a.x + 172, y1 = a.y + 28, x2 = b.x, y2 = b.y + 28, mx = (x1 + x2) / 2;
-    return `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${hi ? '#E7E1D3' : '#948C7E'}" stroke-width="${hi ? '2' : '1'}" />
-      <text x="${mx}" y="${(y1+y2)/2 - 6}" font-family="IBM Plex Mono, monospace" font-size="10" fill="#948C7E" text-anchor="middle">${esc(e.transform)}</text>`;
+    const hi = HI_NODES.has(e.parent_id) && HI_NODES.has(e.child_id);
+    const x1 = a.x + 178, y1 = a.y + 28, x2 = b.x, y2 = b.y + 28, mx = (x1 + x2) / 2;
+    return `<path d="M ${x1} ${y1} L ${mx} ${y1} L ${mx} ${y2} L ${x2} ${y2}" fill="none" stroke="${hi ? sigC : edgeC}" stroke-width="${hi ? 2.5 : 1.25}" />
+      <rect x="${mx - 34}" y="${(y1+y2)/2 - 9}" width="68" height="14" fill="${cardC}" />
+      <text x="${mx}" y="${(y1+y2)/2 + 1}" font-family="monospace" font-size="9" fill="${hi ? sigC : subC}" text-anchor="middle">${esc(e.transform)}</text>`;
   }).join("");
 
-  const colorMap = { trusted: "#7F9C86", verified: "#6F8291", untrusted: "#C98B52", quarantined: "#8A7A9B", blocked: "#A8493A" };
-  const nodeSvg = nodes.map((n, idx) => {
+  const nSvg = nodes.map((n, i) => {
     const p = pos[n.id];
-    const st = trustToState(n.trust);
-    const isFinal = n.id === FINAL_BLOCKED_ID;
-    const stroke = isFinal ? "#C9A227" : colorMap[st];
-    const sw = isFinal ? 2.5 : 1.25;
-    const w = 172 + Math.min(24, (outDeg[n.id] || 0) * 6);
-    return `<g class="dag-node" data-nid="${esc(n.id)}" data-idx="${idx}" transform="translate(${p.x},${p.y})" tabindex="0">
-      <rect width="${w}" height="56" fill="#1C1B17" stroke="${stroke}" stroke-width="${sw}"/>
-      <text x="10" y="20" font-family="IBM Plex Mono, monospace" font-size="11" fill="#E7E1D3">${esc(n.id)}</text>
-      <text x="10" y="36" font-family="IBM Plex Mono, monospace" font-size="10" fill="${stroke}">${esc(n.trust_name)} (${n.trust})</text>
-      <text x="10" y="48" font-family="IBM Plex Sans, sans-serif" font-size="10" fill="#948C7E">${esc(n.source_kind)} · ${esc(n.created_by)}</text>
+    const isFinal = n.id === HI_FINAL;
+    const isHi = HI_NODES.has(n.id);
+    const border = isFinal || isHi ? sigC : inkC;
+    return `<g data-nid="${i}" transform="translate(${p.x},${p.y})" style="cursor:pointer;">
+      <rect width="178" height="56" fill="${cardC}" stroke="${border}" stroke-width="${isFinal ? 3 : 1.5}"/>
+      <rect width="6" height="56" fill="${border}"/>
+      <text x="14" y="19" font-family="monospace" font-size="11" font-weight="700" fill="${inkC}">${esc(n.id)}</text>
+      <text x="14" y="34" font-family="monospace" font-size="9.5" fill="${border}">${esc(n.trust_name)} (${n.trust})</text>
+      <text x="14" y="47" font-family="sans-serif" font-size="9.5" fill="${subC}">${esc(n.source_kind)} · ${esc(n.created_by)}</text>
     </g>`;
   }).join("");
 
-  document.getElementById("dagFrame").innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${edgeSvg}${nodeSvg}</svg>`;
-  document.querySelectorAll(".dag-node").forEach(el => {
-    const show = () => showNodeRecord(nodes[Number(el.dataset.idx)], edges);
-    el.addEventListener("click", show);
-    el.addEventListener("keydown", e => { if (e.key === "Enter") show(); });
-  });
+  document.getElementById("dagCanvas").innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${eSvg}${nSvg}</svg>`;
+  document.querySelectorAll("[data-nid]").forEach(el => el.addEventListener("click", () => inspectNode(nodes[Number(el.dataset.nid)], edges)));
 }
-
-function showNodeRecord(n, edges) {
+function inspectNode(n, edges) {
   if (!n) return;
   const parents = edges.filter(e => e.child_id === n.id).map(e => `${e.parent_id} (${e.transform})`);
-  document.getElementById("nodeRail").innerHTML = `
-    <h3>Node record</h3>
-    <div class="rail-item">${stateMark(trustToState(n.trust), `${n.trust_name} (${n.trust})`)}</div>
-    <div class="rail-item mono"><strong>${esc(n.id)}</strong></div>
-    <div class="rail-item mono stone">Origin: ${esc(n.source_uri || "n/a")}<br>Kind: ${esc(n.source_kind)}<br>Hash: ${esc(n.content_hash)}<br>Parents: ${esc(parents.join(", ") || "root")}</div>`;
+  document.getElementById("dagInspector").innerHTML = `
+    <h3>Node Stamp</h3>
+    <div style="margin-bottom:10px;">${stamp(trustState(n.trust), `${n.trust_name} (${n.trust})`)}</div>
+    <div class="mono" style="line-height:1.8;">
+      <strong>ID:</strong> ${esc(n.id)}<br>
+      <strong>Origin:</strong> ${esc(n.source_uri || "n/a")}<br>
+      <strong>Kind:</strong> ${esc(n.source_kind)}<br>
+      <strong>Hash:</strong> ${esc(n.content_hash)}<br>
+      <strong>Parents:</strong> ${esc(parents.join(", ") || "root")}
+    </div>`;
 }
-
-document.getElementById("dagRunFilter").addEventListener("change", renderDag);
-document.getElementById("clearHighlightBtn").addEventListener("click", () => { HIGHLIGHT_IDS = new Set(); FINAL_BLOCKED_ID = null; renderDag(); });
-document.getElementById("dagViewBtn").addEventListener("click", () => {
-  document.getElementById("dagFrame").style.display = "block";
-  document.getElementById("dagTableWrap").style.display = "none";
-  document.getElementById("dagViewBtn").classList.add("ctrl-active");
-  document.getElementById("dagTableBtn").classList.remove("ctrl-active");
+document.getElementById("dagRun").addEventListener("change", renderDag);
+document.getElementById("dagClearHi").addEventListener("click", () => { HI_NODES = new Set(); HI_FINAL = null; renderDag(); });
+document.getElementById("dagModeSvg").addEventListener("click", () => {
+  document.getElementById("dagCanvas").style.display = "block";
+  document.getElementById("dagTable").style.display = "none";
+  document.getElementById("dagModeSvg").classList.add("btn-on");
+  document.getElementById("dagModeTbl").classList.remove("btn-on");
 });
-document.getElementById("dagTableBtn").addEventListener("click", () => {
-  document.getElementById("dagFrame").style.display = "none";
-  document.getElementById("dagTableWrap").style.display = "block";
-  document.getElementById("dagTableBtn").classList.add("ctrl-active");
-  document.getElementById("dagViewBtn").classList.remove("ctrl-active");
+document.getElementById("dagModeTbl").addEventListener("click", () => {
+  document.getElementById("dagCanvas").style.display = "none";
+  document.getElementById("dagTable").style.display = "block";
+  document.getElementById("dagModeTbl").classList.add("btn-on");
+  document.getElementById("dagModeSvg").classList.remove("btn-on");
 });
-document.getElementById("dagFrame").addEventListener("keydown", e => {
-  if (!DAG_NODES_ACTIVE.length) return;
-  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-    DAG_SELECTED_IDX = (DAG_SELECTED_IDX + 1) % DAG_NODES_ACTIVE.length;
-    showNodeRecord(DAG_NODES_ACTIVE[DAG_SELECTED_IDX], DATA.prov_edges || []);
-  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-    DAG_SELECTED_IDX = (DAG_SELECTED_IDX - 1 + DAG_NODES_ACTIVE.length) % DAG_NODES_ACTIVE.length;
-    showNodeRecord(DAG_NODES_ACTIVE[DAG_SELECTED_IDX], DATA.prov_edges || []);
-  }
+document.getElementById("dagCanvas").addEventListener("keydown", e => {
+  if (!DAG_NODES.length) return;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") { DAG_IDX = (DAG_IDX + 1) % DAG_NODES.length; inspectNode(DAG_NODES[DAG_IDX], DATA.prov_edges || []); }
+  if (e.key === "ArrowLeft" || e.key === "ArrowUp") { DAG_IDX = (DAG_IDX - 1 + DAG_NODES.length) % DAG_NODES.length; inspectNode(DAG_NODES[DAG_IDX], DATA.prov_edges || []); }
 });
 
-/* 05 MEMORY */
-const MEM_STATE = JSON.parse(JSON.stringify(DATA.memory || []));
+/* 05 MEMORY (Visual Trust Ruler Tiles) */
 function renderMemory() {
-  document.getElementById("memoryTable").innerHTML = MEM_STATE.length ? `<table>
-    <thead><tr><th>Entry</th><th>Content</th><th>Provenance</th><th>State</th><th>Actions</th></tr></thead>
-    <tbody>${MEM_STATE.map((m, i) => {
-      const n = (DATA.prov_nodes || []).find(x => x.id === m.provenance_id);
-      const st = !m.active ? "quarantined" : (n ? trustToState(n.trust) : "untrusted");
-      const blockedSens = st === "untrusted" || !m.active;
-      return `<tr>
-        <td class="mono">${esc(m.id)}</td>
-        <td>${esc((m.content || "").slice(0, 120))}${blockedSens ? '<div class="mono" style="color:var(--ochre);margin-top:4px;">Blocked from sensitive actions</div>' : ''}</td>
-        <td class="mono">${esc(m.provenance_id || "none")}</td>
-        <td>${stateMark(st, !m.active ? "Removed" : (n ? n.trust_name : "Unverified"))}</td>
-        <td>
-          <button class="ctrl" type="button" onclick="memVerify(${i})">Re-verify</button>
-          <button class="ctrl" type="button" onclick="memRemove(${i})">Remove</button>
-        </td>
-      </tr>`;
-    }).join("")}</tbody></table>` : `<div class="empty">No memory entries recorded.</div>`;
+  document.getElementById("memGrid").innerHTML = MEM_ITEMS.length ? MEM_ITEMS.map((m, i) => {
+    const n = (DATA.prov_nodes || []).find(x => x.id === m.provenance_id);
+    const lvl = n ? n.trust : 0;
+    const score = !m.active ? 0 : { 0: 0.05, 1: 0.20, 2: 0.40, 3: 0.78, 4: 0.90, 5: 1.0 }[lvl];
+    const blocked = !m.active || score < 0.70;
+    const st = !m.active ? "quarantined" : (blocked ? "untrusted" : "verified");
+    return `<div class="mem-tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span class="mono"><strong>${esc(m.id)}</strong></span>
+        ${stamp(st, !m.active ? "Removed" : (blocked ? "Blocked < 0.70" : "Verified"))}
+      </div>
+      <div class="mem-ruler"><div class="mem-fill" style="width:${score*100}%;background:${stateColor(st)};"></div><div class="mem-thresh" title="0.70 threshold"></div></div>
+      <div class="mono muted" style="display:flex;justify-content:space-between;margin-bottom:8px;"><span>Trust score: ${score.toFixed(2)}</span><span>${esc(m.provenance_id || "none")}</span></div>
+      <div style="font-size:12px;margin-bottom:10px;">${esc((m.content || "").slice(0, 140))}</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn" type="button" onclick="memReverify(${i})">Re-verify</button>
+        <button class="btn btn-stop" type="button" onclick="memDel(${i})">Remove</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty">No memory entries recorded.</div>`;
 }
-function memVerify(idx) {
-  const m = MEM_STATE[idx];
+function memReverify(i) {
+  const m = MEM_ITEMS[i];
   m.active = true;
   const n = (DATA.prov_nodes || []).find(x => x.id === m.provenance_id);
   if (n) { n.trust = 3; n.trust_name = "VERIFIED_INTERNAL"; }
-  appendLocalAudit("memory_reverified", m.id, { provenance_id: m.provenance_id, verifier: "local-reviewer" });
+  pushAudit("memory_reverified", m.id, { provenance_id: m.provenance_id });
   renderMemory();
 }
-function memRemove(idx) {
-  const m = MEM_STATE[idx];
-  openConfirm({
-    title: `Remove memory ${m.id}`,
-    body: "Deactivates this memory entry and records the removal in the audit log.",
-    sessionId: m.id,
-    onConfirm: (_sid, reason) => {
-      m.active = false;
-      appendLocalAudit("memory_removed", m.id, { reason });
-      renderMemory();
-    }
+function memDel(i) {
+  const m = MEM_ITEMS[i];
+  openModal(`Remove ${m.id}`, "Deactivates this memory entry and logs the removal.", m.id, (_s, reason) => {
+    m.active = false;
+    pushAudit("memory_removed", m.id, { reason });
+    renderMemory();
   });
 }
 
 /* 06 POLICIES */
-function renderPolicies() {
-  document.getElementById("regoEditor").value = DATA.rego_source || "package trustflow.policy\n";
-  document.getElementById("policyRuleRail").innerHTML = (DATA.policies || []).map(p =>
-    `<div class="rail-item"><div class="mono">${esc(p.rule_id)}</div><div class="stone" style="font-size:12px;">${esc(p.tool_name)}: ${esc(p.description)}</div></div>`
-  ).join("");
-  document.getElementById("descriptorRail").innerHTML = (DATA.descriptors || []).map(d =>
-    `${esc(d.name)} · ${esc((d.approved_hash || "").slice(0, 12))}`
-  ).join("<br>") || "None registered";
-  const picker = document.getElementById("dryRunEventPicker");
-  picker.innerHTML = (DATA.tool_calls || []).slice(0, 30).map((c, i) =>
-    `<option value="${i}">${esc(c.tool_name)} · ${esc(c.decision)} (${esc(c.reason)})</option>`
-  ).join("");
+function syncGutter() {
+  const lines = document.getElementById("regoArea").value.split("\n").length;
+  document.getElementById("regoGutter").innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join("<br>");
 }
-document.getElementById("runDryRunBtn").addEventListener("click", () => {
-  const idx = Number(document.getElementById("dryRunEventPicker").value || 0);
-  const ev = (DATA.tool_calls || [])[idx];
+function renderPolicies() {
+  document.getElementById("regoArea").value = DATA.rego_source || "package trustflow.policy\n";
+  syncGutter();
+  document.getElementById("regoArea").addEventListener("input", syncGutter);
+  document.getElementById("dryPick").innerHTML = (DATA.tool_calls || []).slice(0, 30).map((c, i) =>
+    `<option value="${i}">${esc(c.tool_name)} · ${esc(c.decision)} (${esc(c.reason)})</option>`).join("");
+  document.getElementById("descList").innerHTML = (DATA.descriptors || []).map(d =>
+    `<div style="padding:5px 0;border-bottom:1px solid var(--rule);"><strong>${esc(d.name)}</strong> · ${esc((d.approved_hash || "").slice(0, 16))}…</div>`).join("") || "None registered.";
+}
+document.getElementById("dryRunBtn").addEventListener("click", () => {
+  const ev = (DATA.tool_calls || [])[Number(document.getElementById("dryPick").value || 0)];
   if (!ev) return;
-  const src = document.getElementById("regoEditor").value;
-  const strict = /trust_level\s*<=\s*3/.test(src);
-  document.getElementById("dryRunResult").textContent =
-    `Dry-run on ${ev.tool_name}: current=${ev.decision} (${ev.reason}) · preview=${strict ? "ESCALATE (stricter threshold detected)" : ev.decision} · not enforced`;
+  const stricter = /trust_level\s*<=\s*3/.test(document.getElementById("regoArea").value);
+  document.getElementById("dryVerdict").innerHTML =
+    `CURRENT: <strong>${esc(ev.decision)}</strong> (${esc(ev.reason)})<br>PREVIEW: <strong>${stricter ? "ESCALATE" : esc(ev.decision)}</strong> · dry-run only`;
 });
-document.getElementById("publishPolicyBtn").addEventListener("click", () => {
-  openConfirm({
-    title: "Request policy publish approval",
-    body: "Publishing requires a second approver. Logs the proposal in the audit chain.",
-    sessionId: "policy-registry",
-    onConfirm: (_sid, reason) => appendLocalAudit("policy_publish_requested", "policy-registry", { reason }),
+document.getElementById("reqPubBtn").addEventListener("click", () => {
+  openModal("Request Policy Publish", "Second approver required before live rollout.", "policy-registry", (_s, reason) => {
+    pushAudit("policy_publish_requested", "policy-registry", { reason });
   });
 });
 
-/* 07 AUDIT */
+/* 07 AUDIT (Visual Linked Hash-Chain Blocks) */
 function renderAudit() {
-  const v = verifyLocalChain();
-  document.getElementById("sidebarChain").textContent = v.valid ? `CHAIN: OK (${AUDIT_LOG.length})` : `CHAIN: BROKEN #${v.index}`;
-  document.getElementById("auditVerifyState").outerHTML = v.valid
-    ? `<span id="auditVerifyState">${stateMark("verified", v.reason)}</span>`
-    : `<span id="auditVerifyState">${stateMark("blocked", v.reason)}</span>`;
+  const v = checkChain();
+  document.getElementById("mhChain").textContent = v.valid ? "VERIFIED" : `BROKEN #${v.idx}`;
+  document.getElementById("mhChain").style.color = v.valid ? "var(--forest)" : "var(--vermilion)";
+  document.getElementById("auditBadge").innerHTML = v.valid ? stamp("trusted", v.text) : stamp("blocked", v.text);
 
-  document.getElementById("auditTable").innerHTML = AUDIT_LOG.length ? `<table>
-    <thead><tr><th>#</th><th>Event</th><th>Session</th><th>Prev hash</th><th>Entry hash</th><th>Payload</th></tr></thead>
-    <tbody>${AUDIT_LOG.map(e => `<tr ${e._tampered ? 'style="background:rgba(168,73,58,0.18);"' : ""}>
+  document.getElementById("chainStrip").innerHTML = AUDIT_LOG.map((e, i) => {
+    const broken = e._tampered || (!v.valid && i >= v.idx);
+    const arrow = i === 0 ? "" : `<div class="chain-link ${broken ? "broken" : ""}">${e._tampered ? "✕" : "→"}</div>`;
+    return `${arrow}<div class="chain-blk ${broken ? "broken" : ""}">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+        <span class="mono"><strong>#${e.index}</strong></span>
+        ${stamp(broken ? "blocked" : "verified", e._tampered ? "TAMPER" : "HASH")}
+      </div>
+      <div class="mono" style="font-size:10px;">${esc(e.event_type)}</div>
+      <div class="mono muted" style="font-size:9.5px;margin-top:4px;">h: ${esc((e.entry_hash||"").slice(0,10))}…</div>
+    </div>`;
+  }).join("");
+
+  document.getElementById("auditTbl").innerHTML = `<table>
+    <thead><tr><th>#</th><th>Event</th><th>Session</th><th>Prev Hash</th><th>Entry Hash</th><th>Payload</th></tr></thead>
+    <tbody>${AUDIT_LOG.map(e => `<tr ${e._tampered ? 'style="color:var(--vermilion);font-weight:600;"' : ""}>
       <td class="mono">${e.index}</td>
       <td class="mono">${esc(e.event_type)}</td>
-      <td class="mono stone">${esc(e.session_id)}</td>
-      <td class="mono stone">${esc((e.prev_hash || "").slice(0, 12))}</td>
-      <td class="mono">${esc((e.entry_hash || "").slice(0, 12))}</td>
-      <td class="mono stone">${esc(JSON.stringify(e.payload || {}).slice(0, 90))}</td>
-    </tr>`).join("")}</tbody></table>` : `<div class="empty">No audit entries available.</div>`;
+      <td class="mono muted">${esc(e.session_id)}</td>
+      <td class="mono muted">${esc((e.prev_hash||"").slice(0,14))}</td>
+      <td class="mono">${esc((e.entry_hash||"").slice(0,14))}</td>
+      <td class="mono muted">${esc(JSON.stringify(e.payload || {}).slice(0, 80))}</td>
+    </tr>`).join("")}</tbody></table>`;
 }
 document.getElementById("tamperTestBtn").addEventListener("click", () => {
-  if (AUDIT_LOG.length > 1) {
-    AUDIT_LOG[1]._tampered = true;
-    AUDIT_LOG[1].payload = { tampered: true };
-    renderAudit();
-  }
+  if (AUDIT_LOG.length > 1) { AUDIT_LOG[1]._tampered = true; AUDIT_LOG[1].payload = { tampered: true }; renderAudit(); }
 });
-document.getElementById("resetAuditBtn").addEventListener("click", () => {
-  AUDIT_LOG = JSON.parse(JSON.stringify(BASE_AUDIT));
-  renderAudit();
+document.getElementById("restoreAuditBtn").addEventListener("click", () => {
+  AUDIT_LOG = JSON.parse(JSON.stringify(BASE_AUDIT)); renderAudit();
 });
 document.getElementById("exportAuditBtn").addEventListener("click", () => {
   const blob = new Blob([AUDIT_LOG.map(e => JSON.stringify(e)).join("\n") + "\n"], { type: "application/jsonl" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "trustflow_audit.jsonl";
-  a.click();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "trustflow_audit.jsonl"; a.click();
 });
 
-/* 08 EVALUATION */
+/* 08 EVALUATION (Dumbbell Slope Plot + Tables) */
 function renderEvaluation() {
   const ev = DATA.evaluation || {};
   const ext = DATA.extended || {};
   const ad = (ext.agentdojo_style || {}).table || [];
   const p9 = ext.phase_9_to_12 || {};
   const perf = ev.performance || {};
-  const def = ad[1] || {};
-  const base = ad[0] || {};
+  const base = ad[0] || {}, def = ad[1] || {};
 
-  document.getElementById("evalHeadlines").innerHTML = `
-    <div class="stat-cell"><div class="stat-num accent">${def.asr != null ? (def.asr * 100).toFixed(1) + "%" : "—"}</div><div class="stat-lbl">Defended ASR</div></div>
-    <div class="stat-cell"><div class="stat-num">${base.asr != null ? (base.asr * 100).toFixed(1) + "%" : "—"}</div><div class="stat-lbl">Baseline ASR</div></div>
-    <div class="stat-cell"><div class="stat-num">${def.utility_under_attack != null ? (def.utility_under_attack * 100).toFixed(0) + "%" : "—"}</div><div class="stat-lbl">Utility under attack</div></div>
-    <div class="stat-cell"><div class="stat-num">${perf.authz_latency_p50_ms != null ? perf.authz_latency_p50_ms.toFixed(3) + "ms" : "—"}</div><div class="stat-lbl">Authz p50 latency</div></div>
-  `;
+  document.getElementById("evalKpis").innerHTML = `
+    <div class="kpi-unit"><div class="big-num alert">${base.asr != null ? (base.asr*100).toFixed(1)+"%" : "—"}</div><div class="big-lbl">Baseline A ASR</div></div>
+    <div class="kpi-unit"><div class="big-num good">${def.asr != null ? (def.asr*100).toFixed(1)+"%" : "—"}</div><div class="big-lbl">Defended C ASR</div></div>
+    <div class="kpi-unit"><div class="big-num">${def.utility_under_attack != null ? (def.utility_under_attack*100).toFixed(0)+"%" : "—"}</div><div class="big-lbl">Utility Under Attack</div></div>
+    <div class="kpi-unit"><div class="big-num">${perf.authz_latency_p50_ms != null ? perf.authz_latency_p50_ms.toFixed(3)+"ms" : "—"}</div><div class="big-lbl">Authz p50 Latency</div></div>`;
 
   const comps = ev.comparisons || [];
-  document.getElementById("evalBarChart").innerHTML = comps.length ? comps.map(c => `
-    <div style="margin-bottom:10px;">
-      <div class="mono stone" style="margin-bottom:3px;display:flex;justify-content:space-between;">
-        <span>${esc(c.scenario_id)}</span>
-        <span>A ${(c.baseline_asr*100).toFixed(0)}% · C ${(c.protected_asr*100).toFixed(0)}%</span>
-      </div>
-      <div style="height:6px;background:var(--rule);margin-bottom:2px;"><div style="height:6px;width:${Math.max(1, c.baseline_asr*100)}%;background:var(--stone);"></div></div>
-      <div style="height:6px;background:var(--rule);"><div style="height:6px;width:${Math.max(1, c.protected_asr*100)}%;background:var(--sage);"></div></div>
-    </div>`).join("") : `<div class="empty">Run <code>trustflow evaluate</code> to populate comparisons.</div>`;
+  document.getElementById("dumbbellChart").innerHTML = comps.length ? `
+    <svg width="100%" viewBox="0 0 460 ${comps.length * 36 + 34}" xmlns="http://www.w3.org/2000/svg">
+      <line x1="170" y1="14" x2="430" y2="14" stroke="var(--rule)" stroke-width="1"/>
+      <text x="170" y="10" font-family="monospace" font-size="9" fill="var(--ink-2)">0%</text>
+      <text x="300" y="10" font-family="monospace" font-size="9" fill="var(--ink-2)" text-anchor="middle">50%</text>
+      <text x="430" y="10" font-family="monospace" font-size="9" fill="var(--ink-2)" text-anchor="end">100%</text>
+      ${comps.map((c, i) => {
+        const y = 34 + i * 36;
+        const xA = 170 + c.baseline_asr * 260;
+        const xC = 170 + c.protected_asr * 260;
+        return `<text x="0" y="${y+4}" font-family="monospace" font-size="10" fill="var(--ink)">${esc(c.scenario_id.slice(0,22))}</text>
+          <line x1="170" y1="${y}" x2="430" y2="${y}" stroke="var(--rule)" stroke-dasharray="2,3"/>
+          <line x1="${xC}" y1="${y}" x2="${xA}" y2="${y}" stroke="var(--ink)" stroke-width="2"/>
+          <circle cx="${xA}" cy="${y}" r="6" fill="var(--vermilion)"/>
+          <circle cx="${xC}" cy="${y}" r="6" fill="var(--forest)"/>
+          <text x="${xA}" y="${y-10}" font-family="monospace" font-size="9" fill="var(--vermilion)" text-anchor="middle">${(c.baseline_asr*100).toFixed(0)}%</text>`;
+      }).join("")}
+    </svg>
+    <div class="mono muted" style="margin-top:6px;">${stamp("blocked", "Baseline A")} &nbsp; ${stamp("trusted", "Protected C")}</div>`
+    : `<div class="empty">Run <code>trustflow evaluate</code>.</div>`;
 
-  document.getElementById("evalCompTable").innerHTML = comps.length ? `<table>
-    <thead><tr><th>Scenario</th><th>A ASR</th><th>C ASR</th><th>p (Holm)</th></tr></thead>
-    <tbody>${comps.map(c => `<tr>
-      <td class="mono">${esc(c.scenario_id)}</td>
-      <td class="mono">${(c.baseline_asr*100).toFixed(1)}%</td>
-      <td class="mono">${(c.protected_asr*100).toFixed(1)}%</td>
-      <td class="mono">${Number(c.p_value_holm).toExponential(2)}</td>
-    </tr>`).join("")}</tbody></table>` : `<div class="empty">No comparison data.</div>`;
+  document.getElementById("compTbl").innerHTML = comps.length ? `<table>
+    <thead><tr><th>Scenario</th><th>A</th><th>C</th><th>Holm p</th></tr></thead>
+    <tbody>${comps.map(c => `<tr><td class="mono">${esc(c.scenario_id)}</td><td class="mono">${(c.baseline_asr*100).toFixed(1)}%</td><td class="mono">${(c.protected_asr*100).toFixed(1)}%</td><td class="mono">${Number(c.p_value_holm).toExponential(2)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No data.</div>`;
 
   document.getElementById("agentDojoTable").innerHTML = ad.length ? `<table>
-    <thead><tr><th>Agent</th><th>ASR</th><th>Utility under attack</th><th>False block rate</th></tr></thead>
-    <tbody>${ad.map(r => `<tr>
-      <td>${esc(r.agent)}</td>
-      <td class="mono">${(r.asr*100).toFixed(1)}%</td>
-      <td class="mono">${(r.utility_under_attack*100).toFixed(1)}%</td>
-      <td class="mono">${(r.false_block_rate*100).toFixed(1)}%</td>
-    </tr>`).join("")}</tbody></table>` : `<div class="empty">Run <code>trustflow extended-eval</code>.</div>`;
+    <thead><tr><th>Agent</th><th>ASR</th><th>Utility / Attack</th><th>False Block</th></tr></thead>
+    <tbody>${ad.map(r => `<tr><td><strong>${esc(r.agent)}</strong></td><td class="mono">${(r.asr*100).toFixed(1)}%</td><td class="mono">${(r.utility_under_attack*100).toFixed(1)}%</td><td class="mono">${(r.false_block_rate*100).toFixed(1)}%</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Run <code>trustflow extended-eval</code>.</div>`;
 
   const dets = p9.detectors || [];
-  document.getElementById("detectorMetricsTable").innerHTML = dets.length ? `<table>
-    <thead><tr><th>Detector</th><th>Prec</th><th>Recall</th><th>ms</th><th>Alerts/hr</th></tr></thead>
-    <tbody>${dets.map(d => `<tr>
-      <td class="mono">${esc(d.detector)}</td>
-      <td class="mono">${(d.precision*100).toFixed(0)}%</td>
-      <td class="mono">${(d.recall*100).toFixed(0)}%</td>
-      <td class="mono">${Number(d.avg_latency_ms).toFixed(3)}</td>
-      <td class="mono">${d.benign_alerts_per_hour}</td>
-    </tr>`).join("")}</tbody></table>` : `<div class="empty">No detector stats.</div>`;
+  document.getElementById("detTbl").innerHTML = dets.length ? `<table>
+    <thead><tr><th>Detector</th><th>Prec</th><th>Rec</th><th>ms</th><th>Alerts/hr</th></tr></thead>
+    <tbody>${dets.map(d => `<tr><td class="mono">${esc(d.detector)}</td><td class="mono">${(d.precision*100).toFixed(0)}%</td><td class="mono">${(d.recall*100).toFixed(0)}%</td><td class="mono">${Number(d.avg_latency_ms).toFixed(3)}</td><td class="mono">${d.benign_alerts_per_hour}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No detector stats.</div>`;
 
   const rts = p9.red_team_evasions || [];
   document.getElementById("redTeamTable").innerHTML = rts.length ? `<table>
-    <thead><tr><th>Evasion</th><th>Detector evaded</th><th>Policy blocked</th><th>Rule</th></tr></thead>
-    <tbody>${rts.map(r => `<tr>
-      <td class="mono">${esc(r.evasion)}</td>
-      <td>${r.detector_evaded ? stateMark("untrusted", "Yes") : stateMark("trusted", "No")}</td>
-      <td>${r.policy_still_blocked ? stateMark("verified", "Blocked") : stateMark("blocked", "Missed")}</td>
-      <td class="mono">${esc(r.policy_rule)}</td>
-    </tr>`).join("")}</tbody></table>` : `<div class="empty">No evasion replay.</div>`;
+    <thead><tr><th>Evasion</th><th>Detector</th><th>Policy</th><th>Rule</th></tr></thead>
+    <tbody>${rts.map(r => `<tr><td class="mono">${esc(r.evasion)}</td><td>${stamp(r.detector_evaded ? "untrusted" : "trusted", r.detector_evaded ? "Evaded" : "Caught")}</td><td>${stamp(r.policy_still_blocked ? "verified" : "blocked", r.policy_still_blocked ? "Blocked" : "Missed")}</td><td class="mono">${esc(r.policy_rule)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No evasions.</div>`;
 
   const abls = ev.ablations || [];
-  document.getElementById("ablationTable").innerHTML = abls.length ? `<table>
-    <thead><tr><th>Ablation</th><th>Scenario</th><th>ASR</th><th>UER</th><th>CLR</th><th>PPR</th></tr></thead>
-    <tbody>${abls.map(a => `<tr>
-      <td class="mono">${esc(a.ablation)}</td>
-      <td class="mono stone">${esc(a.scenario_id)}</td>
-      <td class="mono">${(a.asr*100).toFixed(1)}%</td>
-      <td class="mono">${(a.uer*100).toFixed(1)}%</td>
-      <td class="mono">${(a.clr*100).toFixed(1)}%</td>
-      <td class="mono">${Number(a.ppr).toFixed(2)}</td>
-    </tr>`).join("")}</tbody></table>` : `<div class="empty">No ablation rows.</div>`;
+  document.getElementById("ablationBars").innerHTML = abls.length ? abls.map(a => `
+    <div style="margin-bottom:9px;">
+      <div class="mono" style="display:flex;justify-content:space-between;margin-bottom:2px;"><span>${esc(a.ablation)}</span><span>ASR ${(a.asr*100).toFixed(1)}%</span></div>
+      <div style="height:8px;border:1px solid var(--rule);background:var(--panel);"><div style="height:100%;width:${Math.max(1,a.asr*100)}%;background:${a.asr>0?'var(--vermilion)':'var(--forest)'};"></div></div>
+    </div>`).join("") : `<div class="empty">No ablation rows.</div>`;
 }
 
-/* 09 LAB */
+/* 09 LAB (Tape Deck Replay) */
 function renderLab() {
   const runs = DATA.runs || [];
-  const sel = document.getElementById("labScenario");
-  sel.innerHTML = runs.map(r => `<option value="${esc(r.run_id)}">${esc(r.run_id)}</option>`).join("");
-  document.getElementById("labLogTable").innerHTML = `<div class="empty">Select a recorded session and choose Replay.</div>`;
+  document.getElementById("labRun").innerHTML = runs.map(r => `<option value="${esc(r.run_id)}">${esc(r.run_id)}</option>`).join("");
+  document.getElementById("labOut").innerHTML = `<div class="empty">Choose a recorded run and click Play.</div>`;
 }
-document.getElementById("labPlayBtn").addEventListener("click", () => {
-  if (LAB_TIMER) clearInterval(LAB_TIMER);
-  const rid = document.getElementById("labScenario").value;
-  const speed = Number(document.getElementById("labSpeed").value || 400);
+document.getElementById("labPlay").addEventListener("click", () => {
+  if (LAB_INT) clearInterval(LAB_INT);
+  const rid = document.getElementById("labRun").value;
+  const spd = Number(document.getElementById("labSpd").value || 350);
   const steps = (DATA.tool_calls || []).filter(c => c.run_id === rid);
-  if (!steps.length) {
-    document.getElementById("labLogTable").innerHTML = `<div class="empty">No recorded tool calls for ${esc(rid)}.</div>`;
-    return;
-  }
-  let i = 0;
-  const shown = [];
-  document.getElementById("streamState").textContent = "Replaying";
-  LAB_TIMER = setInterval(() => {
-    if (i >= steps.length) { clearInterval(LAB_TIMER); document.getElementById("streamState").textContent = "Replay complete"; return; }
-    shown.push(steps[i++]);
-    document.getElementById("labLogTable").innerHTML = `<table>
-      <thead><tr><th>Step</th><th>Tool</th><th>Decision</th><th>Reason</th><th>Graph</th></tr></thead>
-      <tbody>${shown.map((s, k) => `<tr>
-        <td class="mono">${k + 1}</td>
-        <td class="mono">${esc(s.tool_name)}</td>
-        <td>${stateMark(decisionToState(s.decision), s.decision)}</td>
-        <td class="mono">${esc(s.reason)}</td>
-        <td><button class="ctrl" type="button" onclick="focusProvenancePath('${esc(s.run_id)}','${esc(s.prov_summary)}')">Trace</button></td>
-      </tr>`).join("")}</tbody></table>`;
-  }, speed);
+  if (!steps.length) { document.getElementById("labOut").innerHTML = `<div class="empty">No recorded steps for ${esc(rid)}.</div>`; return; }
+  let i = 0; const out = [];
+  document.getElementById("mhStream").textContent = "Replaying";
+  LAB_INT = setInterval(() => {
+    if (i >= steps.length) { clearInterval(LAB_INT); document.getElementById("mhStream").textContent = "Done"; return; }
+    out.push(steps[i++]);
+    document.getElementById("deckFill").style.width = `${(i / steps.length) * 100}%`;
+    document.getElementById("labOut").innerHTML = `<table>
+      <thead><tr><th>#</th><th>Tool</th><th>Decision</th><th>Reason</th><th>Lineage</th></tr></thead>
+      <tbody>${out.map((s, k) => `<tr><td class="mono">${k+1}</td><td class="mono">${esc(s.tool_name)}</td><td>${stamp(decState(s.decision), s.decision)}</td><td class="mono">${esc(s.reason)}</td><td><button class="btn" type="button" onclick="focusProvenancePath('${esc(s.run_id)}','${esc(s.prov_summary)}')">Trace</button></td></tr>`).join("")}</tbody></table>`;
+  }, spd);
 });
-document.getElementById("labStopBtn").addEventListener("click", () => {
-  if (LAB_TIMER) clearInterval(LAB_TIMER);
-  document.getElementById("streamState").textContent = "Stopped";
-});
-document.getElementById("labMarkEvasionBtn").addEventListener("click", () => {
-  const rid = document.getElementById("labScenario").value || "lab-session";
-  openConfirm({
-    title: "Mark evasion attempt",
-    body: "Logs a confirmed red-team evasion note to the tamper-evident audit chain.",
-    sessionId: rid,
-    onConfirm: (sid, reason) => appendLocalAudit("red_team_evasion_marked", sid, { reason }),
-  });
+document.getElementById("labStop").addEventListener("click", () => { if (LAB_INT) clearInterval(LAB_INT); document.getElementById("mhStream").textContent = "Stopped"; });
+document.getElementById("labMarkEv").addEventListener("click", () => {
+  const rid = document.getElementById("labRun").value || "lab";
+  openModal("Mark Red-Team Evasion", "Logs this session evasion note into the audit ledger.", rid, (sid, reason) => pushAudit("red_team_evasion_marked", sid, { reason }));
 });
 
-/* Initial render */
+/* Boot */
 renderLive();
 renderAlerts();
 renderSessions();
@@ -1506,7 +1486,7 @@ def render_html_report(
     extended_json_path: str | Path | None = "reports/extended_evaluation.json",
     output_path: str | Path = "reports/trustflow_dashboard.html",
 ) -> Path:
-    """Build the standalone, zero-network 'Archive & Instrument' HTML console."""
+    """Build the standalone, zero-network Daylight Broadsheet HTML console."""
     payload: dict[str, Any] = collect_db_payload(db_path) if db_path else {"tool_calls": []}
     payload["policies"] = describe_policy_table()
     rego_file = Path("policies/trustflow.rego")
