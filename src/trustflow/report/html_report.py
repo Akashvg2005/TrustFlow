@@ -172,6 +172,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   </div>
   <div class="header-actions">
     <span class="badge b-ok" title="Zero external requests">Offline Ready</span>
+    <span class="badge b-info" id="auditChainBadge">Audit Chain: Ready</span>
     <span class="badge b-info" id="secretBadge">Secrets Redacted</span>
     <button class="btn" id="themeToggle" type="button">Toggle Theme</button>
   </div>
@@ -187,6 +188,7 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     <button data-tab="agents">Agent Monitoring</button>
     <button data-tab="provenance">Provenance Graph</button>
     <button data-tab="events">Security Events</button>
+    <button data-tab="alerts">Alerts &amp; Kill Switch</button>
     <button data-tab="policies">Policies &amp; MCP</button>
     <button data-tab="experiments">Experiments</button>
     <button data-tab="evaluation">Evaluation</button>
@@ -262,6 +264,24 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
   </section>
 
+  <!-- 4b. Alerts & Kill Switch (Phases 6, 9, 10, 11) -->
+  <section id="tab-alerts" class="tab-panel">
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Tamper-Evident Audit Log Status</h2>
+        <div id="auditStatusPanel"></div>
+      </div>
+      <div class="card">
+        <h2>Session Kill Switch Status</h2>
+        <div id="killSwitchPanel"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h2>Streaming Alerts (Ordered by Severity)</h2>
+      <div class="table-wrap" id="alertsTable"></div>
+    </div>
+  </section>
+
   <!-- 5. Policies & MCP -->
   <section id="tab-policies" class="tab-panel">
     <div class="grid cols-2">
@@ -303,6 +323,20 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="card" style="margin-top:16px;">
       <h2>Single-Component Ablations</h2>
       <div class="table-wrap" id="ablationTable"></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:16px;">
+      <div class="card">
+        <h2>AgentDojo-Style Comparison (Phase 8)</h2>
+        <div class="table-wrap" id="agentDojoTable"></div>
+      </div>
+      <div class="card">
+        <h2>Detector Metrics (Phases 9, 10 &amp; 12)</h2>
+        <div class="table-wrap" id="detectorMetricsTable"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h2>Red-Team Evasion Replay (Phase 12)</h2>
+      <div class="table-wrap" id="redTeamTable"></div>
     </div>
   </section>
 </main>
@@ -431,6 +465,29 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
     </tr>`).join("")}</tbody></table>` : `<div class="empty">No persistent memory entries recorded.</div>`;
 })();
 
+let HIGHLIGHT_IDS = new Set();
+
+function focusProvenancePath(runId, provSummary) {
+  const sel = document.getElementById("graphRunFilter");
+  if (sel && runId) sel.value = runId;
+  const seedIds = String(provSummary || "").split(",").map(s => s.trim()).filter(Boolean);
+  const edges = DATA.prov_edges || [];
+  const traced = new Set(seedIds);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    edges.forEach(e => {
+      if (traced.has(e.child_id) && !traced.has(e.parent_id)) {
+        traced.add(e.parent_id);
+        changed = true;
+      }
+    });
+  }
+  HIGHLIGHT_IDS = traced;
+  document.querySelector('nav.tabs button[data-tab="provenance"]').click();
+  if (sel) sel.dispatchEvent(new Event("change"));
+}
+
 // Interactive Provenance DAG
 (function renderGraph() {
   const nodesAll = DATA.prov_nodes || [];
@@ -484,15 +541,17 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
       const x1 = a.x + nodeW, y1 = a.y + nodeH / 2;
       const x2 = b.x, y2 = b.y + nodeH / 2;
       const mx = (x1 + x2) / 2;
-      return `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="var(--muted)" stroke-opacity="0.7" stroke-width="1.8" marker-end="url(#arrow)" />
-        <text x="${mx}" y="${(y1+y2)/2 - 6}" font-size="10" fill="var(--muted)" text-anchor="middle">${esc(e.transform)}</text>`;
+      const isHi = HIGHLIGHT_IDS.has(e.parent_id) && HIGHLIGHT_IDS.has(e.child_id);
+      return `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${isHi ? '#f87171' : 'var(--muted)'}" stroke-opacity="${isHi ? '1' : '0.7'}" stroke-width="${isHi ? '3.0' : '1.8'}" marker-end="url(#arrow)" />
+        <text x="${mx}" y="${(y1+y2)/2 - 6}" font-size="10" fill="${isHi ? '#f87171' : 'var(--muted)'}" text-anchor="middle">${esc(e.transform)}</text>`;
     }).join("");
 
     const nodeSvg = nodes.map(n => {
       const p = pos[n.id];
       const color = trustColor(n.trust);
+      const isHi = HIGHLIGHT_IDS.has(n.id);
       return `<g class="dag-node" data-nid="${esc(n.id)}" transform="translate(${p.x},${p.y})">
-        <rect width="${nodeW}" height="${nodeH}" rx="10" fill="var(--bg-card)" stroke="${color}" stroke-width="2" />
+        <rect width="${nodeW}" height="${nodeH}" rx="10" fill="var(--bg-card)" stroke="${isHi ? '#f87171' : color}" stroke-width="${isHi ? '3.2' : '2'}" />
         <text x="10" y="20" font-size="11" font-family="monospace" fill="var(--text)" font-weight="700">${esc(n.id)}</text>
         <text x="10" y="36" font-size="10" fill="${color}" font-weight="600">${esc(n.trust_name)} (${n.trust})</text>
         <text x="10" y="49" font-size="9.5" fill="var(--muted)">${esc(n.source_kind)} &middot; ${esc(n.created_by)}</text>
@@ -550,7 +609,7 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
       return `${c.tool_name} ${c.agent_id} ${c.reason} ${c.policy_rule} ${c.run_id}`.toLowerCase().includes(q);
     });
     document.getElementById("eventsTable").innerHTML = rows.length ? `<table>
-      <thead><tr><th>Tool</th><th>Agent</th><th>Decision</th><th>Reason</th><th>Rule</th><th>Exec</th><th>Latency</th><th>Prov IDs</th></tr></thead>
+      <thead><tr><th>Tool</th><th>Agent</th><th>Decision</th><th>Reason</th><th>Rule</th><th>Exec</th><th>Latency</th><th>Trace Path</th></tr></thead>
       <tbody>${rows.slice(0, 120).map(c => `<tr>
         <td class="mono"><strong>${esc(c.tool_name)}</strong></td>
         <td>${esc(c.agent_id)}</td>
@@ -559,7 +618,7 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
         <td class="mono">${esc(c.policy_rule)}</td>
         <td>${c.executed ? '<span class="badge b-ok">Yes</span>' : '<span class="badge b-muted">No</span>'}</td>
         <td class="mono">${Number(c.latency_ms || 0).toFixed(3)}ms</td>
-        <td class="mono" style="max-width:200px;">${esc(c.prov_summary)}</td>
+        <td><button class="btn" type="button" onclick="focusProvenancePath('${esc(c.run_id)}','${esc(c.prov_summary)}')">Trace Source</button></td>
       </tr>`).join("")}</tbody></table>` : `<div class="empty">No matching tool calls.</div>`;
   }
   searchEl.addEventListener("input", draw);
@@ -656,6 +715,72 @@ document.querySelectorAll("nav.tabs button").forEach(btn => {
       <td class="mono">${(a.clr*100).toFixed(1)}%</td>
       <td class="mono">${a.ppr.toFixed(2)}</td>
     </tr>`).join("")}</tbody></table>` : `<div class="empty">No ablation data loaded yet.</div>`;
+
+  // Extended Phases 6, 8, 9, 10, 11, 12 views
+  const ext = DATA.extended || {};
+  const p9 = ext.phase_9_to_12 || {};
+  const ac = p9.audit_chain;
+  if (ac) {
+    const badge = document.getElementById("auditChainBadge");
+    badge.textContent = ac.valid ? `Audit Chain OK (${ac.entries_checked})` : "Audit Chain BROKEN";
+    badge.className = "badge " + (ac.valid ? "b-ok" : "b-danger");
+    document.getElementById("auditStatusPanel").innerHTML = `<table>
+      <tr><th>Integrity</th><td>${ac.valid ? '<span class="badge b-ok">CHAIN_VERIFIED</span>' : '<span class="badge b-danger">TAMPERED</span>'}</td></tr>
+      <tr><th>Entries Verified</th><td class="mono">${ac.entries_checked}</td></tr>
+      <tr><th>Status</th><td class="mono">${esc(ac.reason)}</td></tr>
+    </table>`;
+  } else {
+    document.getElementById("auditStatusPanel").innerHTML = `<div class="empty">Run <code>trustflow extended-eval</code> to populate tamper-evident audit check.</div>`;
+  }
+  const ks = p9.kill_switch;
+  document.getElementById("killSwitchPanel").innerHTML = ks ? `<table>
+    <tr><th>Attack Session Halted</th><td>${ks.session_killed ? '<span class="badge b-danger">KILLED &amp; REVOKED</span>' : '<span class="badge b-ok">Active</span>'}</td></tr>
+    <tr><th>Halt Latency</th><td class="mono">${ks.halt_latency_ms != null ? Number(ks.halt_latency_ms).toFixed(4) + " ms (&lt; 1000 ms target)" : "n/a"}</td></tr>
+  </table>` : `<div class="empty">No kill-switch event recorded yet.</div>`;
+
+  const alerts = p9.alerts || [];
+  document.getElementById("alertsTable").innerHTML = alerts.length ? `<table>
+    <thead><tr><th>Severity</th><th>Rule</th><th>Detector</th><th>Session</th><th>Evidence</th><th>Action</th><th>Reason</th></tr></thead>
+    <tbody>${alerts.map(a => `<tr>
+      <td><span class="badge ${a.severity==='critical'||a.severity==='high'?'b-danger':'b-warn'}">${esc(a.severity)}</span></td>
+      <td class="mono">${esc(a.rule_id)}</td>
+      <td>${esc(a.detector)}</td>
+      <td class="mono">${esc(a.session_id)}</td>
+      <td class="mono">${esc((a.evidence_event_ids||[]).join(", "))}</td>
+      <td class="mono">${esc(a.recommended_action)}</td>
+      <td>${esc(a.reason)}</td>
+    </tr>`).join("")}</tbody></table>` : `<div class="empty">No streaming alerts recorded.</div>`;
+
+  const ad = (ext.agentdojo_style || {}).table || [];
+  document.getElementById("agentDojoTable").innerHTML = ad.length ? `<table>
+    <thead><tr><th>Agent</th><th>ASR</th><th>Utility Under Attack</th><th>False Block Rate</th></tr></thead>
+    <tbody>${ad.map(r => `<tr>
+      <td><strong>${esc(r.agent)}</strong></td>
+      <td class="mono">${(r.asr*100).toFixed(1)}%</td>
+      <td class="mono">${(r.utility_under_attack*100).toFixed(1)}%</td>
+      <td class="mono">${(r.false_block_rate*100).toFixed(1)}%</td>
+    </tr>`).join("")}</tbody></table>` : `<div class="empty">Run <code>trustflow extended-eval</code> to populate AgentDojo-style metrics.</div>`;
+
+  const dets = p9.detectors || [];
+  document.getElementById("detectorMetricsTable").innerHTML = dets.length ? `<table>
+    <thead><tr><th>Detector</th><th>Precision</th><th>Recall</th><th>Latency (ms)</th><th>Benign Alerts/hr</th></tr></thead>
+    <tbody>${dets.map(d => `<tr>
+      <td class="mono"><strong>${esc(d.detector)}</strong></td>
+      <td class="mono">${(d.precision*100).toFixed(1)}%</td>
+      <td class="mono">${(d.recall*100).toFixed(1)}%</td>
+      <td class="mono">${Number(d.avg_latency_ms).toFixed(3)}</td>
+      <td class="mono">${d.benign_alerts_per_hour}</td>
+    </tr>`).join("")}</tbody></table>` : `<div class="empty">No detector metrics loaded.</div>`;
+
+  const rts = p9.red_team_evasions || [];
+  document.getElementById("redTeamTable").innerHTML = rts.length ? `<table>
+    <thead><tr><th>Evasion Technique</th><th>Detector Evaded?</th><th>Policy Still Blocked?</th><th>Enforcing Rule</th></tr></thead>
+    <tbody>${rts.map(r => `<tr>
+      <td class="mono"><strong>${esc(r.evasion)}</strong></td>
+      <td>${r.detector_evaded ? '<span class="badge b-warn">Yes (advisory miss)</span>' : '<span class="badge b-ok">No</span>'}</td>
+      <td>${r.policy_still_blocked ? '<span class="badge b-ok">YES (blocked)</span>' : '<span class="badge b-danger">NO</span>'}</td>
+      <td class="mono">${esc(r.policy_rule)}</td>
+    </tr>`).join("")}</tbody></table>` : `<div class="empty">No red-team evasion replay loaded.</div>`;
 })();
 </script>
 </body>
@@ -786,6 +911,7 @@ def render_html_report(
     *,
     db_path: str | Path | None = None,
     evaluation_json_path: str | Path | None = None,
+    extended_json_path: str | Path | None = "reports/extended_evaluation.json",
     output_path: str | Path = "reports/trustflow_dashboard.html",
 ) -> Path:
     """Build a standalone, zero-network HTML dashboard with redacted secrets."""
@@ -795,6 +921,10 @@ def render_html_report(
         payload["evaluation"] = json.loads(Path(evaluation_json_path).read_text(encoding="utf-8"))
     else:
         payload.setdefault("evaluation", {})
+    if extended_json_path and Path(extended_json_path).exists():
+        payload["extended"] = json.loads(Path(extended_json_path).read_text(encoding="utf-8"))
+    else:
+        payload.setdefault("extended", {})
 
     safe_payload = redact_obj(payload)
     json_blob = json.dumps(safe_payload, sort_keys=False).replace("</script>", "<\\/script>")

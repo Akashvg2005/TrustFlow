@@ -211,5 +211,38 @@ def cmd_serve(
     serve_dashboard(db_path=db, evaluation_json_path=eval_json, output_dir=output_dir, port=port)
 
 
+@app.command("extended-eval")
+def cmd_extended_eval(
+    output_dir: Path = typer.Option(DEFAULT_REPORTS_DIR, help="Output directory"),
+    db: Path = typer.Option(DEFAULT_DB, help="SQLite trace DB path"),
+) -> None:
+    """Run Phases 8–12 extended evaluation (AgentDojo-style, streaming, fraud, kill switch, red team)."""
+    from trustflow.report.extended_eval import run_and_save_extended_eval
+
+    res = run_and_save_extended_eval(output_dir=output_dir)
+    html_path = render_html_report(
+        db_path=db if db.exists() else None,
+        evaluation_json_path=output_dir / "evaluation_results.json",
+        extended_json_path=output_dir / "extended_evaluation.json",
+        output_path=output_dir / "trustflow_dashboard.html",
+    )
+    console.print(f"[green]Extended evaluation saved:[/green] {output_dir / 'extended_evaluation.json'}")
+    console.print(f"[green]Updated offline dashboard:[/green] {html_path}")
+
+    table = Table(title="Phase 8: AgentDojo-Style Comparison")
+    table.add_column("Agent")
+    table.add_column("ASR")
+    table.add_column("Utility Under Attack")
+    table.add_column("False Block Rate")
+    for row in res["agentdojo_style"]["table"]:
+        table.add_row(
+            row["agent"],
+            f"{row['asr']:.1%}",
+            f"{row['utility_under_attack']:.1%}",
+            f"{row['false_block_rate']:.1%}",
+        )
+    console.print(table)
+
+
 if __name__ == "__main__":
     app()
