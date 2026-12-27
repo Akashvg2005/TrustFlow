@@ -1,0 +1,13 @@
+repos:
+  - repo: local
+    hooks:
+      - id: trustflow-secret-scan
+        name: TrustFlow secret pattern guard
+        entry: python scripts/secret_scan.py --staged
+        language: system
+        pass_filenames: false
+      - id: ruff-check
+        name: Ruff lint check
+        entry: ruff check .
+        language: system
+        types: [python]
