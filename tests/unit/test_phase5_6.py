@@ -46,9 +46,14 @@ def test_phase5_mini_evaluation_and_html_ui_offline_and_redaction(tmp_path: Path
 
     # AC-6.2: zero external URLs in script/link/img tags
     assert not re.search(r"""(?:src|href)=['"]https?://""", html, flags=re.IGNORECASE)
-    # AC-6.3: all 7 required views exist
-    for section in ("Overview", "Agent Monitoring", "Provenance Graph", "Security Events", "Policies", "Experiments", "Evaluation"):
+    # Archive & Instrument: all 9 navigation screens present, no SaaS filler / gradients
+    for section in ("Live", "Alerts", "Sessions", "Provenance", "Memory", "Policies", "Audit", "Evaluation", "Lab"):
         assert section in html
+    assert "#13120F" in html
+    assert "#C9A227" in html
+    assert "box-shadow:" not in html
+    assert "backdrop-filter:" not in html
+    assert "Welcome back" not in html
     # AC-6.4: never leak raw secrets
     assert "CANARY_SECRET_" not in html
     assert "sk-" not in html

@@ -204,8 +204,10 @@ def test_phase7_8_12_extended_eval_and_ui(tmp_path: Path):
         output_path=tmp_path / "ui.html",
     )
     html = html_path.read_text(encoding="utf-8")
-    assert "Alerts &amp; Kill Switch" in html
+    assert "alertQueue" in html
     assert "focusProvenancePath" in html
-    assert "AgentDojo-Style Comparison" in html
-    assert "Red-Team Evasion Replay" in html
+    assert "agentDojoTable" in html
+    assert "redTeamTable" in html
+    assert "tamperTestBtn" in html
+    assert "prefers-reduced-motion" in html
     assert not re.search(r"""(?:src|href)=['"]https?://""", html, flags=re.IGNORECASE)
